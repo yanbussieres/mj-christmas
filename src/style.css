@@ -1917,3 +1917,10 @@ hyperframes-player {
 #photo-close {
   z-index: 2;
 }
+
+@media (max-width: 600px) {
+  .camping-game-in-view .checkers-dock > .chat-bubble,
+  .camping-game-in-view .chat-dock > .chat-bubble {
+    visibility: hidden;
+  }
+}

@@ -262,6 +262,9 @@ export function setupCampingGame(container: HTMLElement, options: { active?: boo
     frame = requestAnimationFrame(animate);
   }
   function begin() {
+    const bounds = canvas.getBoundingClientRect();
+    // A click can arrive before IntersectionObserver delivers the new scroll position.
+    visible = bounds.bottom > 0 && bounds.top < innerHeight;
     if (!loaded || !active || disposed || document.hidden || !visible || phase === "won") return;
     phase = "playing";
     lastFrame = 0;

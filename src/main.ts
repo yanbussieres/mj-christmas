@@ -150,6 +150,16 @@ document.querySelector('nav a[href="#jasette"]')!.addEventListener("click", (eve
 const campingGame = setupCampingGame(document.querySelector<HTMLElement>("#camping-game")!, {
   active: false,
 });
+// Give the small-screen game its controls without floating launchers covering them.
+new IntersectionObserver(
+  ([entry]) => {
+    document.documentElement.classList.toggle(
+      "camping-game-in-view",
+      (entry?.intersectionRatio ?? 0) > 0.5,
+    );
+  },
+  { threshold: 0.5 },
+).observe(document.querySelector("#camping-game canvas")!);
 const film = document.querySelector<HyperframesPlayer>("#christmas-film")!;
 
 const montageVoice = setupMontageVoice(film, document.querySelector<HTMLElement>("#film-voice")!);
