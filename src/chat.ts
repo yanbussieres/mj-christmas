@@ -2,7 +2,7 @@ import { connect } from "void/ws";
 import "./chat.css";
 
 export function setupChat(container: HTMLElement, userId: string) {
-  container.innerHTML = `<div class="chat-card"><div class="chat-heading"><span aria-hidden="true">✉</span><div><h3>Le petit salon du camping</h3><p class="chat-connection" role="status">Connexion au camping…</p></div></div><p class="chat-chef-disclosure"><strong>Et-IA-nne</strong><br />Mentionne <b>@Et-IA-nne</b> pour l’inviter à répondre.</p><ol class="chat-messages" aria-label="Votre conversation commune avec Et-IA-nne" aria-live="polite" aria-relevant="additions"></ol><div class="chat-chef-jobs" role="status"></div><form class="chat-form"><label for="chat-text">Un mot, une idée, une niaiserie…</label><textarea id="chat-text" maxlength="1000" rows="3" required placeholder="Allô vous deux! Ou @Et-IA-nne, une idée pour le souper?" disabled></textarea><div><button class="button green" type="submit" disabled>Envoyer</button></div><button class="chat-invite-chef" type="button">🍲 Inviter @Et-IA-nne</button><p class="chat-feedback" role="status"></p><div class="chat-voice"><label><input type="checkbox" /> Écouter les réponses du chef</label><button type="button" hidden>Arrêter la voix</button><small>Voix de synthèse du navigateur.</small></div><details class="chat-chef-sources"><summary>Les inspirations du personnage</summary><p>Personnage fictif inspiré de contenus culinaires publics; ce n’est pas Étienne Nadeau et il ne représente pas ses restaurants. Une IA peut se tromper. Ses idées ne sont pas des recettes ou des propos officiels. <a href="https://linktr.ee/etienne.nadeauu" target="_blank" rel="noopener noreferrer">Profil public</a> · <a href="https://etiennenadeau.gronda.com/" target="_blank" rel="noopener noreferrer">cuisine et publications</a> · <a href="https://asginfluence.com/etiennenadeau" target="_blank" rel="noopener noreferrer">présentation publique</a>.</p></details></form></div>`;
+  container.innerHTML = `<div class="chat-card"><div class="chat-heading"><span aria-hidden="true">✉</span><div><h3>Le petit salon du camping</h3><p class="chat-connection" role="status">Connexion au camping…</p></div></div><p class="chat-chef-disclosure"><strong>Et-IA-nne</strong><br />Mentionne <b>@Et-IA-nne</b> pour l’inviter à répondre.</p><ol class="chat-messages" aria-label="Votre conversation commune avec Et-IA-nne" aria-live="polite" aria-relevant="additions"></ol><div class="chat-chef-jobs" role="status"></div><form class="chat-form"><textarea id="chat-text" aria-label="Ton message" maxlength="1000" rows="3" required placeholder="Allô vous deux! Ou @Et-IA-nne, une idée pour le souper?" disabled></textarea><div><button class="button green" type="submit" disabled>Envoyer</button></div><button class="chat-invite-chef" type="button">🍲 Inviter @Et-IA-nne</button><p class="chat-feedback" role="status"></p><div class="chat-voice"><label><input type="checkbox" /> Écouter les réponses du chef</label><button type="button" hidden>Arrêter la voix</button><label>Voix <select class="chat-voice-choice" aria-label="Choisir la voix du chef"></select></label><button type="button" class="chat-voice-preview">Essayer la voix</button><small>Voix de synthèse du navigateur.</small></div><details class="chat-chef-sources"><summary>Les inspirations du personnage</summary><p>Personnage fictif inspiré de contenus culinaires publics; ce n’est pas Étienne Nadeau et il ne représente pas ses restaurants. Une IA peut se tromper. Ses idées ne sont pas des recettes ou des propos officiels. <a href="https://linktr.ee/etienne.nadeauu" target="_blank" rel="noopener noreferrer">Profil public</a> · <a href="https://etiennenadeau.gronda.com/" target="_blank" rel="noopener noreferrer">cuisine et publications</a> · <a href="https://asginfluence.com/etiennenadeau" target="_blank" rel="noopener noreferrer">présentation publique</a>.</p></details></form></div>`;
   const list = container.querySelector<HTMLOListElement>(".chat-messages")!;
   const status = container.querySelector<HTMLElement>(".chat-connection")!;
   const feedback = container.querySelector<HTMLElement>(".chat-feedback")!;
@@ -12,6 +12,8 @@ export function setupChat(container: HTMLElement, userId: string) {
   const invite = container.querySelector<HTMLButtonElement>(".chat-invite-chef")!;
   const voice = container.querySelector<HTMLInputElement>(".chat-voice input")!;
   const voiceStop = container.querySelector<HTMLButtonElement>(".chat-voice button")!;
+  const voiceChoice = container.querySelector("select")!;
+  const voicePreview = container.querySelector<HTMLButtonElement>(".chat-voice-preview")!;
   const chefJobs = container.querySelector<HTMLDivElement>(".chat-chef-jobs")!;
   const speech = "speechSynthesis" in window ? window.speechSynthesis : undefined;
   const ownMessages = new Map<string, string>();
@@ -22,17 +24,15 @@ export function setupChat(container: HTMLElement, userId: string) {
     speech?.cancel();
     voiceStop.hidden = true;
   }
-  function say(text: string) {
-    if (!speech || !voice.checked || disposed) return;
+  function say(text: string, preview = false) {
+    if (!speech || (!voice.checked && !preview) || disposed) return;
     stopSpeech();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "fr-CA";
     utterance.rate = 1;
     const voices = speech.getVoices();
-    utterance.voice =
-      voices.find((item) => item.lang.toLowerCase() === "fr-ca") ??
-      voices.find((item) => item.lang.toLowerCase().startsWith("fr")) ??
-      null;
+    utterance.voice = voices.find((item) => item.voiceURI === voiceChoice.value) ?? null;
+    utterance.lang = utterance.voice?.lang ?? "fr-CA";
     utterance.onend = () => {
       voiceStop.hidden = true;
     };
@@ -42,6 +42,44 @@ export function setupChat(container: HTMLElement, userId: string) {
     voiceStop.hidden = false;
     speech.speak(utterance);
   }
+  const loadVoices = () => {
+    const voices =
+      speech?.getVoices().filter((item) => item.lang.toLowerCase().startsWith("fr")) ?? [];
+    let saved = voiceChoice.value;
+    try {
+      saved = localStorage.getItem("camping-chef-voice") || saved;
+    } catch {
+      /* Optional preference. */
+    }
+    const canadian = voices.filter((item) => item.lang.toLowerCase().replace("_", "-") === "fr-ca");
+    // Browser voices have no gender metadata. Prefer the available Eddy variant;
+    // expose the actual voice so each device can audition and remember its choice.
+    const preferred =
+      voices.find((item) => item.voiceURI === saved) ??
+      canadian.find((item) => item.name.startsWith("Eddy")) ??
+      canadian[0] ??
+      voices[0];
+    voiceChoice.replaceChildren();
+    for (const item of [...canadian, ...voices.filter((item) => !canadian.includes(item))]) {
+      voiceChoice.add(new Option(`${item.name} · ${item.lang}`, item.voiceURI));
+    }
+    if (preferred) voiceChoice.value = preferred.voiceURI;
+    voiceChoice.disabled = !voices.length;
+    voicePreview.disabled = !speech;
+  };
+  voiceChoice.addEventListener("change", () => {
+    stopSpeech();
+    try {
+      localStorage.setItem("camping-chef-voice", voiceChoice.value);
+    } catch {
+      /* Optional preference. */
+    }
+  });
+  voicePreview.addEventListener("click", () =>
+    say("Allô vous deux! On se prépare un bon petit souper?", true),
+  );
+  speech?.addEventListener("voiceschanged", loadVoices);
+  loadVoices();
   voice.addEventListener("change", () => {
     if (!voice.checked) stopSpeech();
   });
@@ -200,6 +238,11 @@ export function setupChat(container: HTMLElement, userId: string) {
     input.focus();
     input.dispatchEvent(new Event("input"));
   });
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.repeat) return;
+    event.preventDefault();
+    if (!button.disabled && input.value.trim()) form.requestSubmit();
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const text = input.value.trim();
@@ -218,6 +261,7 @@ export function setupChat(container: HTMLElement, userId: string) {
   });
   return () => {
     disposed = true;
+    speech?.removeEventListener("voiceschanged", loadVoices);
     stopSpeech();
     retryTimers.forEach((timer) => clearTimeout(timer));
     retryTimers.clear();

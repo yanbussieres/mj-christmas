@@ -29,37 +29,25 @@ export function setupAuthUI({
   if (!accountButton) throw new Error("Le bouton de compte est introuvable.");
   if (document.querySelector("#auth-dialog")) return;
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let welcomeMotion = !reducedMotion.matches;
+  const welcomeMotion = true;
   const welcome = document.createElement("section");
   welcome.id = "auth-welcome";
   welcome.setAttribute("aria-labelledby", "auth-welcome-title");
   welcome.innerHTML = `
     <div class="auth-welcome-backdrop" aria-hidden="true"><img src="/photos/improvise.webp" alt="" /><div class="auth-welcome-snow">✦<span>✧</span><span>✶</span><span>✧</span><span>✦</span></div></div>
-    <div class="auth-welcome-top"><span class="auth-welcome-brand">⛺ LE CAMPING À MJ<small>NOËL + ANNIVERSAIRE</small></span><button type="button" id="auth-welcome-motion" aria-pressed="false">Calmer le party</button></div>
+    <div class="auth-welcome-top"><span class="auth-welcome-brand">⛺ LE CAMPING À MJ<small>NOËL + ANNIVERSAIRE</small></span></div>
     <div class="auth-welcome-layout"><div class="auth-welcome-copy"><p class="auth-welcome-eyebrow">LA RÉCEPTION EST OUVERTE</p><h1 id="auth-welcome-title">Ho! Ho!<br />Bienvenue au<br /><em>camping.</em></h1><p>Le sapin est prêt. Les lumières aussi.<br />Il manque juste ta connexion.</p><button type="button" class="auth-welcome-enter">Entrer au camping</button><span class="auth-welcome-note">Un petit coin rien que pour MJ et Yan.</span></div>
     <div class="auth-welcome-movie"><div class="auth-welcome-sticker" aria-hidden="true">BONNE FÊTE<br />ET JOYEUX<br />TOUT! ✹</div><hyperframes-player id="auth-welcome-film" src="/montage/index.html" width="1920" height="1080" range-start="0" range-end="6" muted audio-locked loop disable-click-to-play assets-loading-ui="none" aria-hidden="true" tabindex="-1"></hyperframes-player><div class="auth-welcome-guests"><figure><img src="/photos/baby-boy.webp" alt="Baby Boy en chemise à flamants roses" /><figcaption>Baby Boy</figcaption></figure><figure><img src="/photos/etienne-accueil.webp" alt="Étienne au comptoir du restaurant" /><figcaption>Et-IA-nne s’invite</figcaption></figure><figure><img src="/photos/invite-party.webp" alt="Un invité en soirée" /><figcaption>Le party continue.</figcaption></figure></div><p>Tout le monde est prêt. Il manque juste toi.</p></div></div>
     <p class="auth-welcome-footer">Guirlandes allumées. Souvenirs bien au chaud.</p>`;
   document.body.appendChild(welcome);
   const welcomeFilm = welcome.querySelector<HyperframesPlayer>("#auth-welcome-film")!;
-  const welcomeMotionButton = welcome.querySelector<HTMLButtonElement>("#auth-welcome-motion")!;
   const syncWelcomeMotion = () => {
     welcome.classList.toggle("auth-welcome-still", !welcomeMotion);
-    welcomeMotionButton.textContent = welcomeMotion ? "Calmer le party" : "Animer le camping";
-    welcomeMotionButton.setAttribute("aria-pressed", String(!welcomeMotion));
     if (welcomeFilm.ready) {
       if (welcomeMotion && !currentUser && !document.hidden) welcomeFilm.play();
       else welcomeFilm.pause();
     }
   };
-  welcomeMotionButton.addEventListener("click", () => {
-    welcomeMotion = !welcomeMotion;
-    syncWelcomeMotion();
-  });
-  reducedMotion.addEventListener("change", (event) => {
-    welcomeMotion = !event.matches;
-    syncWelcomeMotion();
-  });
   welcomeFilm.addEventListener("ready", syncWelcomeMotion);
   welcomeFilm.addEventListener("error", () => {
     welcomeFilm.hidden = true;

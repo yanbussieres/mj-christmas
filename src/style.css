@@ -1,5 +1,5 @@
 :root {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   color: #193d33;
   background: #f9f5e9;
   font-synthesis: none;
@@ -55,7 +55,7 @@ p {
 h1,
 h2,
 h3 {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-weight: 400;
   line-height: 1.08;
 }
@@ -101,7 +101,7 @@ summary:focus-visible {
   margin-inline: 10px;
 }
 .handwritten {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-size: 1.9rem;
 }
 .small-note {
@@ -220,7 +220,7 @@ summary:focus-visible {
   color: var(--red);
 }
 .birthday-note {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-size: 2rem;
   color: var(--red);
   transform: rotate(-3deg);
@@ -228,7 +228,7 @@ summary:focus-visible {
 }
 .birthday-note span {
   color: var(--gold);
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-size: 2.4rem;
   margin-left: 12px;
 }
@@ -309,7 +309,7 @@ summary:focus-visible {
   object-fit: cover;
 }
 .polaroid > span {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   display: block;
   font-size: 1.25rem;
   padding: 10px 1px 0;
@@ -375,7 +375,7 @@ summary:focus-visible {
   line-height: 1.05;
 }
 .camp-sticker small {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   display: block;
   font-size: 0.65rem;
   font-weight: 700;
@@ -664,7 +664,7 @@ hyperframes-player {
   justify-content: center;
 }
 .plate > span {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-size: 5rem;
   letter-spacing: -0.07em;
 }
@@ -674,7 +674,7 @@ hyperframes-player {
   margin-top: 10px;
 }
 .art-note {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-size: 1.7rem;
   text-align: center;
   line-height: 1.2;
@@ -739,7 +739,7 @@ hyperframes-player {
   transform: rotate(14deg);
 }
 .voucher-value {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-size: 9rem;
   letter-spacing: -0.06em;
   line-height: 1.1;
@@ -777,35 +777,7 @@ hyperframes-player {
 .gift-details li {
   margin-top: 9px;
 }
-.birthday-section {
-  text-align: center;
-  position: relative;
-}
-.birthday-section h2 {
-  font-size: clamp(4.8rem, 8vw, 7.5rem);
-  line-height: 0.95;
-  margin: 30px 0;
-  color: var(--red);
-}
-.birthday-section h2 em {
-  font-size: 1.2em;
-  color: var(--green);
-}
-.birthday-section > p:not(.eyebrow) {
-  color: #5d685a;
-}
-.birthday-star {
-  position: absolute;
-  top: 120px;
-  right: 13%;
-  font-size: 6rem;
-  color: var(--gold);
-  animation: sway 5s infinite ease-in-out;
-}
-.birthday-music {
-  max-width: 600px;
-  margin: 38px auto 0;
-}
+
 .games-section {
   background: #e6ecdf;
 }
@@ -978,7 +950,7 @@ hyperframes-player {
   object-fit: contain;
 }
 #photo-caption {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-size: 1.8rem;
   text-align: center;
   padding-top: 15px;
@@ -1327,17 +1299,7 @@ hyperframes-player {
   .dice {
     font-size: 5rem;
   }
-  .birthday-star {
-    font-size: 3.5rem;
-    right: 2%;
-    top: 100px;
-  }
-  .birthday-section h2 {
-    font-size: 4.7rem;
-  }
-  .birthday-section > p:not(.eyebrow) {
-    font-size: 0.9rem;
-  }
+
   .games-layout {
     grid-template-columns: 1fr;
     gap: 35px;
@@ -1385,17 +1347,7 @@ hyperframes-player {
     font-size: 2.2rem;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    scroll-behavior: auto;
-  }
-  *,
-  *:before,
-  *:after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
+
 .save-status {
   font-size: 0.72rem;
   margin: 0 0 12px;
@@ -1657,4 +1609,311 @@ hyperframes-player {
 .sudoku-library select {
   flex: 1 1 160px;
   width: 0;
+}
+
+@media (pointer: fine) {
+  body,
+  body button,
+  body a,
+  body summary,
+  body label,
+  body input[type="checkbox"],
+  body input[type="range"] {
+    cursor:
+      url("/goofy-cursor.svg") 6 2,
+      pointer !important;
+  }
+  body input:not([type="checkbox"]):not([type="range"]),
+  body textarea {
+    cursor: text;
+  }
+}
+
+.photo-stage {
+  position: relative;
+}
+.romance-decor {
+  display: none;
+}
+#photo-dialog.photo-romance {
+  background: #fff0f3;
+}
+.photo-romance .photo-stage {
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at center, #ffd5e4 0%, #fff2db 65%, #f2bfcf 100%);
+  padding: 18px 0 36px;
+  border: 2px solid #d99aaf;
+}
+.photo-romance #photo-large {
+  display: block;
+  width: 76%;
+  height: 59dvh;
+  margin: auto;
+  filter: drop-shadow(0 8px 14px #9d365c44);
+}
+.photo-romance[open] #photo-large {
+  animation: romance-sway 5s ease-in-out infinite alternate;
+}
+.photo-romance .romance-decor {
+  display: block;
+  pointer-events: none;
+}
+.romance-decor > span {
+  position: absolute;
+  left: var(--heart-x);
+  top: var(--heart-y);
+  color: #c43163;
+  font-size: clamp(22px, 3vw, 42px);
+  text-shadow: 0 2px 0 #fff;
+}
+.photo-romance[open] .romance-decor > span {
+  animation: romance-float 4s ease-in-out infinite alternate;
+  animation-delay: var(--heart-delay);
+}
+.romance-label {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  color: #a32b54;
+  font-size: clamp(12px, 2vw, 20px);
+}
+#romance-motion {
+  display: block;
+  margin: 12px auto 0;
+  font-size: 14px;
+}
+#romance-motion[hidden] {
+  display: none;
+}
+.romance-paused * {
+  animation-play-state: paused !important;
+}
+@keyframes romance-float {
+  from {
+    transform: translateY(8px) rotate(-12deg) scale(0.85);
+  }
+  to {
+    transform: translateY(-18px) rotate(12deg) scale(1.12);
+  }
+}
+@keyframes romance-sway {
+  from {
+    transform: rotate(-1deg) scale(0.98);
+  }
+  to {
+    transform: rotate(1deg) scale(1.01);
+  }
+}
+
+.photo-giant .photo-stage {
+  width: fit-content;
+  margin: auto;
+}
+.photo-giant #photo-large {
+  display: block;
+  width: auto;
+}
+#photo-etienne:not([hidden]) {
+  position: absolute;
+  bottom: 2%;
+  left: 3%;
+  width: 23%;
+  height: auto;
+  max-height: 35%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 5px #0004);
+}
+
+.checkers-dock {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 80;
+}
+.checkers-dock[hidden] {
+  display: none;
+}
+#checkers-panel {
+  inset: auto;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: 92px;
+  margin: 0;
+  padding: 0;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 112px);
+  overflow: auto;
+  background: var(--cream);
+  color: var(--green);
+  border: 1px solid #d5c8ad;
+  border-radius: 18px;
+  box-shadow: 0 12px 50px #08271e55;
+}
+#checkers-container {
+  padding: 16px;
+}
+#checkers-panel .checkers-crowns {
+  margin: 0 0 12px;
+  padding: 8px;
+  font-size: 1rem;
+}
+#checkers-panel .checkers-layout {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+#checkers-panel .checkers-heading {
+  display: block;
+  margin-bottom: 12px;
+}
+#checkers-panel .checkers-heading h2 {
+  font-size: 1.45rem;
+}
+#checkers-panel .checkers-heading p,
+#checkers-panel .checkers-kicker {
+  display: none;
+}
+#checkers-panel .checkers-save {
+  display: inline-block;
+  padding: 4px 8px;
+}
+#checkers-panel .checkers-board {
+  border-width: 5px;
+}
+@media (max-width: 480px) {
+  .checkers-dock .chat-bubble,
+  .chat-dock .chat-bubble {
+    padding: 14px 16px;
+  }
+}
+
+.header-radio {
+  position: relative;
+  margin: 0;
+  border: 0;
+}
+.header-radio > summary {
+  padding: 10px 14px;
+  white-space: nowrap;
+  border: 1px solid #a5b7a8;
+  border-radius: 24px;
+}
+.header-radio-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: min(360px, calc(100vw - 32px));
+  padding: 14px;
+  background: var(--cream);
+  border: 1px solid #d5c8ad;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px #08271e30;
+  z-index: 90;
+}
+.header-radio-panel a {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+@media (max-width: 700px) {
+  .header-radio {
+    width: 100%;
+  }
+  .header-radio-panel {
+    left: 0;
+    right: auto;
+  }
+}
+
+.film-voice {
+  color: var(--cream);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.film-voice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.film-voice [role="status"] {
+  font-size: 0.85rem;
+}
+
+.bike-scene {
+  position: relative;
+  display: block;
+  aspect-ratio: 1087 / 1446;
+  overflow: hidden;
+}
+.bike-scene > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bike-rider {
+  position: absolute;
+  left: 43%;
+  top: 37%;
+  height: 28%;
+  aspect-ratio: 543 / 724;
+  animation: bike-approach 5s ease-in-out infinite alternate;
+  transform-origin: center bottom;
+}
+.bike-frames {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url("/animations/mj-bike-frames.webp") 0 0 / 400% 100%;
+  animation: bike-pedal 0.8s steps(4) infinite;
+}
+.polaroid > .bike-scene {
+  width: 100%;
+}
+#photo-bike .bike-scene {
+  width: min(100%, calc(70dvh * 1087 / 1446));
+  height: auto;
+  max-width: 100%;
+  margin: auto;
+}
+.photo-cycling #photo-large {
+  display: none;
+}
+.bike-paused .bike-rider,
+.bike-paused .bike-frames {
+  animation-play-state: paused;
+}
+@keyframes bike-pedal {
+  to {
+    background-position-x: 133.333333%;
+  }
+}
+@keyframes bike-approach {
+  from {
+    transform: translate(-8px, -12px) scale(0.88);
+  }
+  to {
+    transform: translate(4px, 10px) scale(1.1);
+  }
+}
+#photo-etienne[hidden],
+#photo-bike[hidden],
+#photo-large[hidden] {
+  display: none;
+}
+.photo-giant #photo-large {
+  width: auto;
+  height: auto;
+  max-height: 70dvh;
+  max-width: 100%;
+}
+.polaroid > .bike-scene {
+  padding: 0;
+}
+#photo-close {
+  z-index: 2;
 }

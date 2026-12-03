@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-synthesis: none;
 }
 * {
@@ -62,7 +62,7 @@ figure {
 }
 h1,
 h2 {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-weight: 500;
   letter-spacing: -8px;
   line-height: 0.96;
@@ -156,7 +156,7 @@ em {
   right: 0;
   bottom: 18px;
   color: #254636;
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-style: italic;
   font-size: 26px;
   z-index: 2;
@@ -278,7 +278,7 @@ em {
   margin-bottom: 44px;
 }
 .gift-value {
-  font-family: "Times New Roman", Times, serif;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   font-size: 265px;
   line-height: 1.12;
   font-weight: 700;
@@ -397,4 +397,12 @@ em {
 }
 .photo-c > img {
   object-fit: contain;
+}
+
+@media (pointer: fine) {
+  body {
+    cursor:
+      url("/goofy-cursor.svg") 6 2,
+      default;
+  }
 }

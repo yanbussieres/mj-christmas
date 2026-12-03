@@ -1,0 +1,256 @@
+.camping-game,
+.camping-game button,
+.camping-game canvas {
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
+}
+.camping-game {
+  max-width: 1050px;
+  margin-inline: auto;
+  color: #284c3b;
+}
+.camping-game-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.2rem;
+}
+.camping-game-eyebrow {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #a3473f;
+  margin: 0;
+}
+.camping-game-heading h3 {
+  font-size: clamp(1.7rem, 4vw, 2.9rem);
+  line-height: 1.15;
+  margin: 0.45rem 0;
+}
+.camping-game-heading p:last-child {
+  max-width: 620px;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin: 0.6rem 0;
+  color: #52694e;
+}
+.camping-game-birthday {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 110px;
+  height: 110px;
+  background: #f0d59c;
+  color: #a44336;
+  border-radius: 50%;
+  font-size: 3rem;
+  font-weight: bold;
+  transform: rotate(9deg);
+  box-shadow: 0 0 0 7px #f0d59c44;
+}
+.camping-game-birthday span {
+  font-size: 1rem;
+  line-height: 1;
+}
+.camping-game-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  font-size: 0.82rem;
+  margin-bottom: 0.6rem;
+}
+.camping-game-score {
+  font-size: 1.6rem;
+  color: #aa3f38;
+}
+.camping-game-best {
+  color: #6a755c;
+  font-size: 0.75rem;
+}
+.camping-game-progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 9px;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 0.8rem;
+  background: #dedfc7;
+}
+.camping-game-progress::-webkit-progress-bar {
+  background: #dedfc7;
+}
+.camping-game-progress::-webkit-progress-value {
+  background: #b55e54;
+}
+.camping-game-progress::-moz-progress-bar {
+  background: #b55e54;
+}
+.camping-game-stage {
+  position: relative;
+  overflow: hidden;
+  border: 5px solid #244d3c;
+  border-radius: 1.2rem;
+  background: #24354a;
+  box-shadow: 0 14px 28px #173d2c17;
+}
+.camping-game canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 12/7;
+  touch-action: none;
+  outline-offset: -5px;
+}
+.camping-game canvas:focus-visible {
+  outline: 3px solid #ffe2a0;
+}
+.camping-game-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.8rem;
+  background: linear-gradient(180deg, #11253935, #1125394d);
+  pointer-events: none;
+  color: #fff4d1;
+  text-shadow: 0 2px 14px #11202bd1;
+}
+.camping-game-overlay[hidden] {
+  display: none;
+}
+.camping-game-overlay-title {
+  font-size: clamp(1.4rem, 4vw, 2.8rem);
+  font-weight: bold;
+  line-height: 1.2;
+  max-width: 640px;
+  margin: 0 0 0.5rem;
+}
+.camping-game-overlay-copy {
+  font-size: clamp(0.75rem, 1.8vw, 1.1rem);
+  margin: 0;
+  max-width: 540px;
+}
+.camping-game-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+.camping-game-main-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.camping-game-controls button {
+  min-height: 46px;
+  border: 1px solid #c8ceb5;
+  border-radius: 1rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 0.65rem 1rem;
+  background: #fffaf0;
+  color: #315640;
+  cursor: pointer;
+  touch-action: none;
+}
+.camping-game-controls button.camping-game-start {
+  background: #a43c35;
+  color: #fff8e2;
+  border-color: #a43c35;
+}
+.camping-game-controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.camping-game-controls button[hidden] {
+  display: none;
+}
+.camping-game-controls button:focus-visible {
+  outline: 3px solid #ba8240;
+  outline-offset: 3px;
+}
+.camping-game-steering {
+  display: flex;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.camping-game-steering button {
+  font-size: 1.6rem;
+  width: 54px;
+  padding: 0.2rem;
+}
+.camping-game-help {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #5f7058;
+  margin: 0.9rem 0 0.4rem;
+}
+.camping-game-announcement {
+  min-height: 1.4em;
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin: 0.4rem 0;
+  color: #9f443a;
+}
+.camping-game-local {
+  font-size: 0.7rem;
+  color: #76806b;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  .camping-game-heading {
+    gap: 0.7rem;
+  }
+  .camping-game-birthday {
+    width: 70px;
+    height: 70px;
+    font-size: 2rem;
+  }
+  .camping-game-birthday span {
+    font-size: 0.75rem;
+  }
+  .camping-game-heading p:last-child {
+    font-size: 0.83rem;
+  }
+  .camping-game-stage {
+    border-width: 3px;
+    border-radius: 0.8rem;
+  }
+  .camping-game-controls {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .camping-game-main-controls {
+    flex: 1;
+  }
+  .camping-game-controls button {
+    font-size: 0.75rem;
+    padding: 0.6rem 0.75rem;
+  }
+  .camping-game-steering button {
+    font-size: 1.5rem;
+    width: 48px;
+  }
+  .camping-game-hud {
+    font-size: 0.74rem;
+  }
+  .camping-game-best {
+    width: 100%;
+  }
+  .camping-game-overlay {
+    padding: 1rem;
+  }
+  .camping-game-announcement {
+    font-size: 0.8rem;
+  }
+}
