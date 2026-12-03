@@ -4,6 +4,7 @@ describe("fictional shared chef context", () => {
   it("requires an explicit mention token", () => {
     expect(mentionsChef("Salut @etienne, une idée?")).toBe(true);
     expect(mentionsChef("@Étienne!")).toBe(true);
+    expect(mentionsChef("Salut @Et-IA-nne, ça va?")).toBe(true);
     for (const text of ["Étienne pourrait aimer", "foo@etienne.com", "@etiennette", "sans mention"])
       expect(mentionsChef(text)).toBe(false);
   });

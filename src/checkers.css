@@ -6,7 +6,7 @@
   margin-bottom: 1.8rem;
 }
 .checkers-heading h2 {
-  font-family: Georgia, serif;
+  font-family: "Times New Roman", Times, serif;
   font-size: clamp(2rem, 4vw, 3.5rem);
   margin: 0.3rem 0;
   color: #173c32;
@@ -212,7 +212,8 @@
 }
 .checkers-note h3 {
   font:
-    700 1.55rem Georgia,
+    700 1.55rem "Times New Roman",
+    Times,
     serif;
   color: #234c3b;
   margin: 0.4rem 0;

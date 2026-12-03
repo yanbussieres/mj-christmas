@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: "Trebuchet MS", Arial, sans-serif;
+  font-family: "Times New Roman", Times, serif;
   font-synthesis: none;
 }
 * {
@@ -62,7 +62,7 @@ figure {
 }
 h1,
 h2 {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Times New Roman", Times, serif;
   font-weight: 500;
   letter-spacing: -8px;
   line-height: 0.96;
@@ -156,7 +156,7 @@ em {
   right: 0;
   bottom: 18px;
   color: #254636;
-  font-family: Georgia, serif;
+  font-family: "Times New Roman", Times, serif;
   font-style: italic;
   font-size: 26px;
   z-index: 2;
@@ -278,7 +278,7 @@ em {
   margin-bottom: 44px;
 }
 .gift-value {
-  font-family: Georgia, serif;
+  font-family: "Times New Roman", Times, serif;
   font-size: 265px;
   line-height: 1.12;
   font-weight: 700;

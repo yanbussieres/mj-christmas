@@ -67,7 +67,7 @@ const lights = Array.from({ length: 24 }, (_, i) => `<i style="--i:${i}" class="
   "",
 );
 const photoButton = (index: number, extra = "") =>
-  `<button class="polaroid ${extra}" data-photo="${index}" aria-label="Agrandir la photo : ${photos[index]!.caption}"><img src="/photos/${photos[index]!.file}.webp" alt="${photos[index]!.alt}" loading="${index === 0 ? "eager" : "lazy"}" />${[0, 2, 7, 8].includes(index) ? `<img class="etienne-photobomb cameo-${index}" src="/animations/etienne-${index % 2 ? "degustation" : "bonjour"}.webp" alt="Étienne en cartoon fait une apparition dans la photo" loading="lazy" />` : ""}<span>${photos[index]!.caption}</span></button>`;
+  `<button class="polaroid ${extra}" data-photo="${index}" aria-label="Agrandir la photo : ${photos[index]!.caption}"><img src="/photos/${photos[index]!.file}.webp" alt="${photos[index]!.alt}" loading="${index === 0 ? "eager" : "lazy"}" />${[0, 2, 7, 8].includes(index) ? `<img class="etienne-photobomb cameo-${index}" src="/animations/etienne-photo.webp" alt="Photomontage avec Étienne" loading="lazy" />` : ""}<span>${photos[index]!.caption}</span></button>`;
 const spotify = (kind: "playlist" | "track", id: string, title: string, height = 152) =>
   `<div class="radio-card"><div class="radio-top"><span class="radio-vinyl" aria-hidden="true">♫</span><div><p class="eyebrow">RADIO DU CAMPING</p><h3>${title}</h3><a href="https://open.spotify.com/${kind}/${id}" target="_blank" rel="noopener noreferrer">Ouvrir dans Spotify ↗</a></div></div><details class="radio-player"><summary>Écouter ici</summary><iframe class="spotify" title="${title}" data-src="https://open.spotify.com/embed/${kind}/${id}?utm_source=generator&theme=0&locale=fr-CA" height="${height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></details></div>`;
 
@@ -91,16 +91,16 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
     </section>
     <div class="ribbon" aria-hidden="true"><span>DES GUIRLANDES ${star} DES FOUS RIRES ${star} DES CADEAUX ${star} DU BEAU MONDE ${star} DES GUIRLANDES ${star} DES FOUS RIRES ${star}</span></div>
     <section class="music-intro wrap" aria-label="Musique de Noël"><div><p class="eyebrow">LA TRAME SONORE DU CAMPING</p><h2>On met de l’ambiance?</h2><p>Du Noël d’ici, à faire jouer pendant la visite.</p></div><div>${spotify("playlist", "37i9dQZF1DWTEyr4JYwSa7", "Liste d’écoute : Noël, Noël, Noël")}</div></section>
-    <section id="montage" class="film-section section-pad" aria-labelledby="film-heading"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">LE GRAND MONTAGE DE NOËL</p><h2 id="film-heading">Attache ta tuque.<br /><em>On part le party.</em></h2></div><p>Nos photos, nos petites folies et quelques surprises.<br />42 secondes de pur esprit campeur.</p></div>
-      <div class="film-shell"><hyperframes-player id="christmas-film" src="/montage/index.html" width="1920" height="1080" disable-click-to-play assets-loading-ui="none" aria-label="Montage animé de Noël du campeur"></hyperframes-player><p id="film-status" role="status">Préparation du montage…</p></div>
-      <div class="film-controls"><button id="film-play" class="button cream" disabled>Faire jouer le montage</button><button id="film-restart" class="text-button light" disabled>Recommencer</button><label class="scrub-label" for="film-progress">Le montage<input id="film-progress" type="range" min="0" max="42" step="0.1" value="0" disabled /></label><output id="film-time" for="film-progress">0:00 / 0:42</output></div>
+    <section id="montage" class="film-section section-pad" aria-labelledby="film-heading"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">LE GRAND MONTAGE DE NOËL</p><h2 id="film-heading">Attache ta tuque.<br /><em>On part le party.</em></h2></div><p>Nos photos, nos petites folies et quelques surprises.<br />21 secondes de pur esprit campeur.</p></div>
+      <div class="film-shell"><hyperframes-player id="christmas-film" playback-rate="2" src="/montage/index.html" width="1920" height="1080" disable-click-to-play assets-loading-ui="none" aria-label="Montage animé de Noël du campeur"></hyperframes-player><p id="film-status" role="status">Préparation du montage…</p></div>
+      <div class="film-controls"><button id="film-play" class="button cream" disabled>Faire jouer le montage</button><button id="film-restart" class="text-button light" disabled>Recommencer</button><label class="scrub-label" for="film-progress">Le montage<input id="film-progress" type="range" min="0" max="21" step="0.1" value="0" disabled /></label><output id="film-time" for="film-progress">0:00 / 0:21</output></div>
     </div></section>
     <section id="souvenirs" class="memories-section wrap section-pad" aria-labelledby="memories-heading"><div class="section-heading"><div><p class="eyebrow">L’ALBUM DU CAMPING</p><h2 id="memories-heading">Notre petit <em>best of.</em></h2></div><p>Des moments ordinaires.<br />Des souvenirs pas ordinaires.</p></div><div class="photo-grid">${[
       2, 7, 8,
     ]
       .map((i) => photoButton(i))
       .join("")}</div>
-      <p class="small-note cameo-note">Étienne s’invite dans l’album… en version cartoon, évidemment.</p>
+      <p class="small-note cameo-note">Étienne s’invite dans nos photomontages.</p>
     </section>
     <section class="flight-section section-pad" aria-labelledby="flight-heading"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">DES AILES POUR LA SUITE</p><h2 id="flight-heading">MJ prend <em>son envol.</em></h2></div><p>Un petit tour au-dessus du camping.<br />Atterrissage en douceur, promis.</p></div><div class="film-shell"><hyperframes-player id="mj-flight-player" src="/flight/index.html" width="1920" height="1080" loop disable-click-to-play assets-loading-ui="none" aria-label="MJ s’envole avec ses ailes lumineuses"></hyperframes-player></div><button id="flight-play" class="button green" disabled>Faire voler MJ</button><p id="flight-status" role="status">Préparation de l’envol…</p></div></section>
     <section id="cadeaux" class="gifts-section section-pad" aria-labelledby="gifts-heading"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">SOUS LE SAPIN DU CAMPEUR</p><h2 id="gifts-heading">Deux cadeaux.<br /><em>Du temps pour toi.</em></h2></div><span class="gift-doodle" aria-hidden="true">🎁</span></div>
@@ -116,7 +116,7 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
     <section id="jeux" class="games-section section-pad" aria-labelledby="games-heading"><div class="wrap games-layout"><div class="games-copy"><p class="eyebrow">LA PAUSE SUR LA CHAISE DE CAMPING</p><h2 id="games-heading">Un p’tit sudoku<br /><em>entre deux fêtes?</em></h2><div class="games-music">${spotify("playlist", "37i9dQZF1DX6R7QUWePReA", "Classiques de Noël pour jouer au sudoku")}</div></div><div id="sudoku-container"></div></div></section>
     <footer class="footer"><div class="garland footer-garland" aria-hidden="true">${lights}</div><p class="handwritten">Le meilleur reste à venir.</p><p>Joyeux Noël du campeur, MJ. Et bonne fête!</p><a href="#">Retour au sapin</a><span aria-hidden="true">⛺ ♥ 🎄</span></footer>
     <section id="dames" class="section-pad wrap" aria-label="Votre partie de dames"><div id="checkers-container"></div></section>
-    <aside id="jasette" class="chat-dock" aria-label="La jasette à trois" hidden><button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false"><span aria-hidden="true">☏</span> La jasette</button><div id="chat-panel" class="chat-panel" hidden><div class="chat-panel-bar"><strong>MJ · Yan · Étienne IA</strong><button id="chat-minimize" aria-label="Réduire la jasette">✕</button></div><div id="chat-container"></div></div></aside>
+    <aside id="jasette" class="chat-dock" aria-label="La jasette à trois" hidden><button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false"><span aria-hidden="true">☏</span> La jasette</button><div id="chat-panel" class="chat-panel" hidden><div class="chat-panel-bar"><strong>MJ · Yan · Et-IA-nne</strong><button id="chat-minimize" aria-label="Réduire la jasette">✕</button></div><div id="chat-container"></div></div></aside>
   </main>
   <dialog id="photo-dialog" aria-label="Album photo"><button id="photo-close" class="dialog-close" aria-label="Fermer la photo">✕</button><figure><img id="photo-large" alt="" /><figcaption id="photo-caption"></figcaption></figure><div class="photo-controls"><button id="photo-prev">Photo précédente</button><span id="photo-count"></span><button id="photo-next">Photo suivante</button></div></dialog>
 `;
@@ -198,10 +198,14 @@ const formatTime = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 function updateFilmControls() {
   playButton.textContent = film.paused ? "Faire jouer le montage" : "Mettre sur pause";
-  progress.value = String(film.currentTime);
-  document.querySelector("#film-time")!.textContent = `${formatTime(film.currentTime)} / 0:42`;
+  progress.max = String(film.duration / film.playbackRate);
+  progress.value = String(film.currentTime / film.playbackRate);
+  document.querySelector("#film-time")!.textContent =
+    `${formatTime(film.currentTime / film.playbackRate)} / ${formatTime(film.duration / film.playbackRate)}`;
 }
 function filmReady() {
+  // Send the rate after the composition runtime is ready to receive it.
+  film.playbackRate = 2;
   playButton.disabled = false;
   restartButton.disabled = false;
   progress.disabled = false;
@@ -219,7 +223,7 @@ film.addEventListener("error", () => {
 });
 playButton.addEventListener("click", () => {
   if (film.paused) {
-    if (film.currentTime >= 41.9) film.seek(0);
+    if (film.currentTime >= film.duration - 0.1) film.seek(0);
     film.play();
   } else film.pause();
 });
@@ -227,7 +231,10 @@ restartButton.addEventListener("click", () => {
   film.seek(0);
   film.play();
 });
-progress.addEventListener("input", () => film.seek(Number(progress.value)));
+progress.addEventListener("input", () => {
+  film.seek(Number(progress.value) * film.playbackRate);
+  updateFilmControls();
+});
 document.querySelector("#launch-film")!.addEventListener("click", () => {
   document
     .querySelector("#montage")!

@@ -1,7 +1,5 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&family=Caveat:wght@500;600&display=swap");
-
 :root {
-  font-family: "DM Sans", sans-serif;
+  font-family: "Times New Roman", Times, serif;
   color: #193d33;
   background: #f9f5e9;
   font-synthesis: none;
@@ -57,7 +55,7 @@ p {
 h1,
 h2,
 h3 {
-  font-family: "DM Serif Display", Georgia, serif;
+  font-family: "Times New Roman", Times, serif;
   font-weight: 400;
   line-height: 1.08;
 }
@@ -103,7 +101,7 @@ summary:focus-visible {
   margin-inline: 10px;
 }
 .handwritten {
-  font-family: "Caveat", cursive;
+  font-family: "Times New Roman", Times, serif;
   font-size: 1.9rem;
 }
 .small-note {
@@ -222,7 +220,7 @@ summary:focus-visible {
   color: var(--red);
 }
 .birthday-note {
-  font-family: "Caveat", cursive;
+  font-family: "Times New Roman", Times, serif;
   font-size: 2rem;
   color: var(--red);
   transform: rotate(-3deg);
@@ -230,7 +228,7 @@ summary:focus-visible {
 }
 .birthday-note span {
   color: var(--gold);
-  font-family: Georgia, serif;
+  font-family: "Times New Roman", Times, serif;
   font-size: 2.4rem;
   margin-left: 12px;
 }
@@ -311,7 +309,7 @@ summary:focus-visible {
   object-fit: cover;
 }
 .polaroid > span {
-  font-family: "Caveat", cursive;
+  font-family: "Times New Roman", Times, serif;
   display: block;
   font-size: 1.25rem;
   padding: 10px 1px 0;
@@ -377,7 +375,7 @@ summary:focus-visible {
   line-height: 1.05;
 }
 .camp-sticker small {
-  font-family: "DM Sans", sans-serif;
+  font-family: "Times New Roman", Times, serif;
   display: block;
   font-size: 0.65rem;
   font-weight: 700;
@@ -666,7 +664,7 @@ hyperframes-player {
   justify-content: center;
 }
 .plate > span {
-  font-family: "DM Serif Display", Georgia, serif;
+  font-family: "Times New Roman", Times, serif;
   font-size: 5rem;
   letter-spacing: -0.07em;
 }
@@ -676,7 +674,7 @@ hyperframes-player {
   margin-top: 10px;
 }
 .art-note {
-  font-family: "Caveat", cursive;
+  font-family: "Times New Roman", Times, serif;
   font-size: 1.7rem;
   text-align: center;
   line-height: 1.2;
@@ -741,7 +739,7 @@ hyperframes-player {
   transform: rotate(14deg);
 }
 .voucher-value {
-  font-family: "DM Serif Display", Georgia, serif;
+  font-family: "Times New Roman", Times, serif;
   font-size: 9rem;
   letter-spacing: -0.06em;
   line-height: 1.1;
@@ -980,7 +978,7 @@ hyperframes-player {
   object-fit: contain;
 }
 #photo-caption {
-  font-family: "Caveat", cursive;
+  font-family: "Times New Roman", Times, serif;
   font-size: 1.8rem;
   text-align: center;
   padding-top: 15px;

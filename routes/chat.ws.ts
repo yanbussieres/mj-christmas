@@ -10,7 +10,7 @@ export const chatMessageSchema = z.object({
   id: z.uuid(),
   text: z.string().min(1).max(1600),
   userId: z.string().min(1),
-  name: z.enum(["MJ", "Yan", "Étienne du camping · IA"]),
+  name: z.enum(["MJ", "Yan", "Étienne du camping · IA", "Et-IA-nne"]),
   createdAt: z.iso.datetime(),
   sequence: z.number().int().positive(),
 });
@@ -91,7 +91,7 @@ async function summonChef(context: ChatContext, trigger: ChatMessage) {
     type: "chat.chef-status",
     requestId: trigger.id,
     status: "thinking",
-    message: "Étienne du camping fait mijoter une idée…",
+    message: "Et-IA-nne fait mijoter une idée…",
   });
   try {
     const limiter = context.env.CHEF_RATE_LIMITER;
@@ -115,7 +115,7 @@ async function summonChef(context: ChatContext, trigger: ChatMessage) {
       const message: ChatMessage = {
         id: job.responseId,
         userId: "chef-etienne-ai",
-        name: "Étienne du camping · IA",
+        name: "Et-IA-nne",
         text: answer,
         sequence,
         createdAt: new Date().toISOString(),

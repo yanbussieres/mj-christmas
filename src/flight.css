@@ -10,7 +10,7 @@ body {
   background: #0b202b;
 }
 body {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Times New Roman", Times, serif;
   color: #fff4d5;
 }
 #mj-flight {
@@ -74,7 +74,8 @@ body {
 }
 .flight-copy h1 {
   font:
-    700 125px/0.95 Georgia,
+    700 125px/0.95 "Times New Roman",
+    Times,
     serif;
   letter-spacing: -6px;
   margin: 0;
@@ -94,7 +95,8 @@ body {
   left: 160px;
   top: 380px;
   font:
-    700 68px/1.16 Georgia,
+    700 68px/1.16 "Times New Roman",
+    Times,
     serif;
   opacity: 0;
   z-index: 2;
@@ -214,7 +216,8 @@ body {
   left: 60px;
   bottom: -50px;
   font:
-    24px Georgia,
+    24px "Times New Roman",
+    Times,
     serif;
   transform: rotate(-5deg);
   color: #e8d4ac;
@@ -281,7 +284,8 @@ body {
   bottom: 30px;
   right: 85px;
   font:
-    24px Georgia,
+    24px "Times New Roman",
+    Times,
     serif;
   letter-spacing: 1px;
   color: #f5ead1;
