@@ -22,3 +22,24 @@ export const restaurantRequests = sqliteTable("restaurant_requests", {
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
+
+// Existing sudoku_progress rows remain untouched. Each additional puzzle keeps
+// its own progress and revision, including while another grid is being played.
+export const sudokuLibrary = sqliteTable(
+  "sudoku_library",
+  {
+    visitorId: text("visitor_id").notNull(),
+    id: text("id").notNull(),
+    difficulty: text("difficulty", { enum: ["easy", "medium"] }).notNull(),
+    status: text("status", { enum: ["generating", "ready", "failed"] }).notNull(),
+    puzzle: text("puzzle"),
+    solution: text("solution"),
+    progress: text("progress"),
+    title: text("title"),
+    description: text("description"),
+    revision: integer("revision").notNull().default(0),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.visitorId, table.id] })],
+);

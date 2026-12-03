@@ -5,12 +5,13 @@ import { db } from "void/db";
 import { sendEmail } from "void/email";
 import { env } from "void/env";
 import { isAllowedEmail } from "../server/auth-policy";
-import { sudokuProgress, restaurantRequests } from "../db/schema";
-import { and, eq } from "drizzle-orm";
+import { sudokuProgress, sudokuLibrary, restaurantRequests } from "../db/schema";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getSudoku } from "sudoku-gen";
 import { z } from "zod";
+import { generateSudoku } from "../server/sudoku-generation";
 
 export type AppBindings = CloudBindings;
 
@@ -239,18 +240,164 @@ app.post("/api/restaurant-request", async (context) => {
 
 const sudoku = new Hono<{
   Bindings: AppBindings;
-  Variables: { visitorId: string; difficulty: z.infer<typeof difficultySchema> };
+  Variables: { visitorId: string; difficulty: z.infer<typeof difficultySchema>; puzzleId: string };
 }>();
 sudoku.use("/:difficulty/*", async (context, next) => {
   const user = getUser();
   const difficulty = difficultySchema.safeParse(context.req.param("difficulty"));
   if (!user || !difficulty.success)
     return context.json({ error: "La grille ou l’identifiant du navigateur est invalide." }, 400);
+  const puzzleId = z
+    .union([z.literal("original"), z.uuid()])
+    .safeParse(context.req.query("puzzle") ?? "original");
+  if (!puzzleId.success) return context.json({ error: "La grille demandée est invalide." }, 400);
+  context.set("puzzleId", puzzleId.data);
   context.set("visitorId", user.id);
   context.set("difficulty", difficulty.data);
   await next();
 });
+const generationRequest = z.object({ requestId: z.uuid() }).strict();
+const readyPuzzle = (row: typeof sudokuLibrary.$inferSelect) => ({
+  id: row.id,
+  difficulty: row.difficulty,
+  puzzle: row.puzzle!,
+  values: row.progress!,
+  revision: row.revision,
+  title: row.title!,
+  description: row.description!,
+  createdAt: row.createdAt,
+});
+
+sudoku.get("/:difficulty/history", async (context) => {
+  const before = context.req.query("before");
+  if (before && !z.iso.datetime().safeParse(before).success)
+    return context.json({ error: "La page demandée est invalide." }, 400);
+  const rows = await db
+    .select()
+    .from(sudokuLibrary)
+    .where(
+      and(
+        eq(sudokuLibrary.visitorId, context.get("visitorId")),
+        eq(sudokuLibrary.difficulty, context.get("difficulty")),
+        eq(sudokuLibrary.status, "ready"),
+        before ? lt(sudokuLibrary.createdAt, before) : undefined,
+      ),
+    )
+    .orderBy(desc(sudokuLibrary.createdAt))
+    .limit(51);
+  const page = rows.slice(0, 50);
+  return context.json({
+    puzzles: page.map((row) => ({
+      id: row.id,
+      title: row.title,
+      createdAt: row.createdAt,
+      complete: row.progress === row.solution,
+    })),
+    next: rows.length > 50 ? page.at(-1)!.createdAt : null,
+  });
+});
+sudoku.post("/:difficulty/new", async (context) => {
+  const request = generationRequest.safeParse(await context.req.json().catch(() => null));
+  if (!request.success)
+    return context.json({ error: "La demande de nouvelle grille est invalide." }, 400);
+  const visitorId = context.get("visitorId");
+  const difficulty = context.get("difficulty");
+  const where = and(
+    eq(sudokuLibrary.visitorId, visitorId),
+    eq(sudokuLibrary.id, request.data.requestId),
+  );
+  const existing = await db.select().from(sudokuLibrary).where(where).get();
+  if (existing) {
+    if (existing.difficulty !== difficulty)
+      return context.json({ error: "Cette demande correspond à un autre niveau." }, 409);
+    if (existing.status === "ready") return context.json(readyPuzzle(existing));
+    if (existing.status === "failed" || Date.now() - Date.parse(existing.createdAt) > 90000)
+      return context.json(
+        {
+          error:
+            "La création n’a pas abouti. Tes anciennes grilles sont intactes; tu peux réessayer.",
+          retryable: true,
+        },
+        503,
+      );
+    return context.json({ status: "generating", message: "Ta nouvelle grille se prépare…" }, 202);
+  }
+  const rate = await (context.env.SUDOKU_AI_LIMITER as RateLimit).limit({
+    key: `sudoku:${visitorId}`,
+  });
+  if (!rate.success)
+    return context.json(
+      { error: "Laisse une minute aux lutins avant de demander une autre grille." },
+      429,
+    );
+  const now = new Date().toISOString();
+  const claimed = await db
+    .insert(sudokuLibrary)
+    .values({
+      visitorId,
+      id: request.data.requestId,
+      difficulty,
+      status: "generating",
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (!claimed.length) return context.json({ status: "generating" }, 202);
+  try {
+    const generated = await generateSudoku(difficulty);
+    const [saved] = await db
+      .update(sudokuLibrary)
+      .set({
+        ...generated,
+        progress: generated.puzzle,
+        status: "ready",
+        updatedAt: new Date().toISOString(),
+      })
+      .where(where)
+      .returning();
+    return context.json(readyPuzzle(saved), 201);
+  } catch (error) {
+    await db
+      .update(sudokuLibrary)
+      .set({ status: "failed", updatedAt: new Date().toISOString() })
+      .where(where);
+    console.error(
+      JSON.stringify({
+        event: "sudoku_generation_failed",
+        error: error instanceof Error ? error.name : "UnknownError",
+      }),
+    );
+    return context.json(
+      {
+        error:
+          "Les lutins de l’IA sont indisponibles. Tes anciennes grilles sont intactes; réessaie dans un instant.",
+        retryable: true,
+      },
+      503,
+    );
+  }
+});
+
 sudoku.get("/:difficulty", async (context) => {
+  if (context.get("puzzleId") !== "original") {
+    const row = await db
+      .select()
+      .from(sudokuLibrary)
+      .where(
+        and(
+          eq(sudokuLibrary.visitorId, context.get("visitorId")),
+          eq(sudokuLibrary.difficulty, context.get("difficulty")),
+          eq(sudokuLibrary.id, context.get("puzzleId")),
+          eq(sudokuLibrary.status, "ready"),
+        ),
+      )
+      .get();
+    return row
+      ? context.json(readyPuzzle(row))
+      : context.json({ error: "Cette grille est introuvable." }, 404);
+  }
+
   const visitorId = context.get("visitorId");
   const difficulty = context.get("difficulty");
   const where = and(
@@ -275,6 +422,9 @@ sudoku.get("/:difficulty", async (context) => {
   }
   if (!row) throw new Error("SudokuCreateFailed");
   return context.json({
+    id: "original",
+    title: difficulty === "easy" ? "Au calme" : "Le défi",
+    description: "Ta grille originale, conservée avec toutes tes réponses.",
     difficulty,
     puzzle: row.puzzle,
     values: row.progress,
@@ -285,24 +435,28 @@ sudoku.put("/:difficulty", async (context) => {
   const parsed = saveSchema.safeParse(await context.req.json().catch(() => null));
   if (!parsed.success) return context.json({ error: "La grille envoyée est invalide." }, 400);
   const { values, revision } = parsed.data;
+  const table = context.get("puzzleId") === "original" ? sudokuProgress : sudokuLibrary;
   const where = and(
-    eq(sudokuProgress.visitorId, context.get("visitorId")),
-    eq(sudokuProgress.difficulty, context.get("difficulty")),
+    eq(table.visitorId, context.get("visitorId")),
+    eq(table.difficulty, context.get("difficulty")),
+    table === sudokuLibrary
+      ? and(eq(sudokuLibrary.id, context.get("puzzleId")), eq(sudokuLibrary.status, "ready"))
+      : undefined,
   );
-  const row = await db.select().from(sudokuProgress).where(where).get();
+  const row = await db.select().from(table).where(where).get();
   if (!row) return context.json({ error: "Ouvre la grille avant de la sauvegarder." }, 404);
-  if (!preservesClues(row.puzzle, values))
+  if (!preservesClues(row.puzzle!, values))
     return context.json(
       { error: "Les chiffres donnés dans la grille ne peuvent pas être modifiés." },
       400,
     );
   const updated = await db
-    .update(sudokuProgress)
+    .update(table)
     .set({ progress: values, revision: revision + 1, updatedAt: new Date().toISOString() })
-    .where(and(where, eq(sudokuProgress.revision, revision)))
+    .where(and(where, eq(table.revision, revision)))
     .returning();
   if (updated.length === 0) {
-    const latest = await db.select().from(sudokuProgress).where(where).get();
+    const latest = await db.select().from(table).where(where).get();
     return context.json(
       {
         error:
@@ -319,23 +473,27 @@ sudoku.put("/:difficulty", async (context) => {
 sudoku.post("/:difficulty/check", async (context) => {
   const parsed = checkSchema.safeParse(await context.req.json().catch(() => null));
   if (!parsed.success) return context.json({ error: "La grille envoyée est invalide." }, 400);
+  const table = context.get("puzzleId") === "original" ? sudokuProgress : sudokuLibrary;
   const row = await db
     .select()
-    .from(sudokuProgress)
+    .from(table)
     .where(
       and(
-        eq(sudokuProgress.visitorId, context.get("visitorId")),
-        eq(sudokuProgress.difficulty, context.get("difficulty")),
+        eq(table.visitorId, context.get("visitorId")),
+        eq(table.difficulty, context.get("difficulty")),
+        table === sudokuLibrary
+          ? and(eq(sudokuLibrary.id, context.get("puzzleId")), eq(sudokuLibrary.status, "ready"))
+          : undefined,
       ),
     )
     .get();
   if (!row) return context.json({ error: "Ouvre la grille avant de la vérifier." }, 404);
-  if (!preservesClues(row.puzzle, parsed.data.values))
+  if (!preservesClues(row.puzzle!, parsed.data.values))
     return context.json(
       { error: "Les chiffres donnés dans la grille ne peuvent pas être modifiés." },
       400,
     );
-  return context.json(checkProgress(row.solution, parsed.data.values));
+  return context.json(checkProgress(row.solution!, parsed.data.values));
 });
 app.route("/api/sudoku", sudoku);
 app.all("/api/*", (context) => context.json({ error: "Cette page n’existe pas." }, 404));

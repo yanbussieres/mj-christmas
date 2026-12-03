@@ -1,4 +1,6 @@
 import "./style.css";
+import "./etienne-video.css";
+import { setupEtienneVideo } from "./etienne-video";
 import "@hyperframes/player";
 import type { HyperframesPlayer } from "@hyperframes/player";
 import { setupSudokus } from "./sudoku";
@@ -7,6 +9,7 @@ import { setupChat } from "./chat";
 import { setupCheckers } from "./checkers";
 
 const bookingUrl = "https://booking.libroreserve.com/3ac4e26121c2ae/QC017480123999/seat";
+
 const photos = [
   {
     file: "ensemble",
@@ -25,7 +28,7 @@ const photos = [
   },
   { file: "soiree", caption: "Les soirées qui font du bien.", alt: "Un souvenir de soirée à deux" },
   {
-    file: "folie",
+    file: "divan-complet",
     caption: "Zéro sérieux. Cent pour cent nous.",
     alt: "Une pose la tête en bas sur le divan",
   },
@@ -64,9 +67,9 @@ const lights = Array.from({ length: 24 }, (_, i) => `<i style="--i:${i}" class="
   "",
 );
 const photoButton = (index: number, extra = "") =>
-  `<button class="polaroid ${extra}" data-photo="${index}" aria-label="Agrandir la photo : ${photos[index]!.caption}"><img src="/photos/${photos[index]!.file}.webp" alt="${photos[index]!.alt}" loading="${index === 0 ? "eager" : "lazy"}" /><span>${photos[index]!.caption}</span></button>`;
+  `<button class="polaroid ${extra}" data-photo="${index}" aria-label="Agrandir la photo : ${photos[index]!.caption}"><img src="/photos/${photos[index]!.file}.webp" alt="${photos[index]!.alt}" loading="${index === 0 ? "eager" : "lazy"}" />${[0, 2, 7, 8].includes(index) ? `<img class="etienne-photobomb cameo-${index}" src="/animations/etienne-${index % 2 ? "degustation" : "bonjour"}.webp" alt="Étienne en cartoon fait une apparition dans la photo" loading="lazy" />` : ""}<span>${photos[index]!.caption}</span></button>`;
 const spotify = (kind: "playlist" | "track", id: string, title: string, height = 152) =>
-  `<iframe class="spotify" title="${title}" src="https://open.spotify.com/embed/${kind}/${id}?utm_source=generator&theme=0&locale=fr-CA" height="${height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>`;
+  `<div class="radio-card"><div class="radio-top"><span class="radio-vinyl" aria-hidden="true">♫</span><div><p class="eyebrow">RADIO DU CAMPING</p><h3>${title}</h3><a href="https://open.spotify.com/${kind}/${id}" target="_blank" rel="noopener noreferrer">Ouvrir dans Spotify ↗</a></div></div><details class="radio-player"><summary>Écouter ici</summary><iframe class="spotify" title="${title}" data-src="https://open.spotify.com/embed/${kind}/${id}?utm_source=generator&theme=0&locale=fr-CA" height="${height}" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe></details></div>`;
 
 document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
   <a class="skip-link" href="#contenu">Aller au contenu</a>
@@ -92,30 +95,80 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
       <div class="film-shell"><hyperframes-player id="christmas-film" src="/montage/index.html" width="1920" height="1080" disable-click-to-play assets-loading-ui="none" aria-label="Montage animé de Noël du campeur"></hyperframes-player><p id="film-status" role="status">Préparation du montage…</p></div>
       <div class="film-controls"><button id="film-play" class="button cream" disabled>Faire jouer le montage</button><button id="film-restart" class="text-button light" disabled>Recommencer</button><label class="scrub-label" for="film-progress">Le montage<input id="film-progress" type="range" min="0" max="42" step="0.1" value="0" disabled /></label><output id="film-time" for="film-progress">0:00 / 0:42</output></div>
     </div></section>
-    <section id="souvenirs" class="memories-section wrap section-pad" aria-labelledby="memories-heading"><div class="section-heading"><div><p class="eyebrow">L’ALBUM DU CAMPING</p><h2 id="memories-heading">Notre petit <em>best of.</em></h2></div><p>Des moments ordinaires.<br />Des souvenirs pas ordinaires.</p></div><div class="photo-grid">${photos
-      .slice(0, 10)
-      .map((_, i) => photoButton(i))
+    <section id="souvenirs" class="memories-section wrap section-pad" aria-labelledby="memories-heading"><div class="section-heading"><div><p class="eyebrow">L’ALBUM DU CAMPING</p><h2 id="memories-heading">Notre petit <em>best of.</em></h2></div><p>Des moments ordinaires.<br />Des souvenirs pas ordinaires.</p></div><div class="photo-grid">${[
+      2, 7, 8,
+    ]
+      .map((i) => photoButton(i))
       .join("")}</div>
-      <div class="guest-heading"><span aria-hidden="true">✶</span><h3>Les invités d’honneur</h3><span aria-hidden="true">✶</span></div><div class="guest-grid">${[10, 11, 12].map((i) => photoButton(i, "guest-card")).join("")}</div>
+      <p class="small-note cameo-note">Étienne s’invite dans l’album… en version cartoon, évidemment.</p>
     </section>
+    <section class="flight-section section-pad" aria-labelledby="flight-heading"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">DES AILES POUR LA SUITE</p><h2 id="flight-heading">MJ prend <em>son envol.</em></h2></div><p>Un petit tour au-dessus du camping.<br />Atterrissage en douceur, promis.</p></div><div class="film-shell"><hyperframes-player id="mj-flight-player" src="/flight/index.html" width="1920" height="1080" loop disable-click-to-play assets-loading-ui="none" aria-label="MJ s’envole avec ses ailes lumineuses"></hyperframes-player></div><button id="flight-play" class="button green" disabled>Faire voler MJ</button><p id="flight-status" role="status">Préparation de l’envol…</p></div></section>
     <section id="cadeaux" class="gifts-section section-pad" aria-labelledby="gifts-heading"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">SOUS LE SAPIN DU CAMPEUR</p><h2 id="gifts-heading">Deux cadeaux.<br /><em>Du temps pour toi.</em></h2></div><span class="gift-doodle" aria-hidden="true">🎁</span></div>
-      <article class="gift restaurant"><div class="gift-art saison-art" aria-hidden="true"><span class="tiny">UNE BELLE SOIRÉE À PARTAGER</span><div class="plate"><span>saison</span><small>À TABLE!</small></div><span class="art-note">La meilleure saison?<br />Celle qu’on passe ensemble.</span></div><div class="gift-copy"><p class="eyebrow">PREMIER CADEAU</p><h3>Je t’invite<br />chez <em>Saison.</em></h3><p>Un bon repas, du temps pour jaser et le plaisir de se retrouver. Choisis la date qui te fait plaisir. Yan recevra ta demande et s’occupera de la réservation et du paiement.</p><p class="location">1380, chemin Sainte-Foy, Québec</p><form class="restaurant-form" id="restaurant-form">
+      <article class="gift restaurant"><div class="gift-art saison-art"><div id="etienne-video" data-poster="/animations/etienne-degustation.webp"></div></div><div class="gift-copy"><p class="eyebrow">PREMIER CADEAU</p><h3>Je t’invite<br />chez <em>Saison.</em></h3><p>Un bon repas, du temps pour jaser et le plaisir de se retrouver. Choisis la date qui te fait plaisir. Yan recevra ta demande et s’occupera de la réservation et du paiement.</p><p class="location">1380, chemin Sainte-Foy, Québec</p><form class="restaurant-form" id="restaurant-form">
 <label class="full">Ton prénom<input name="name" autocomplete="given-name" value="MJ" maxlength="80" required /></label>
 <label>La date souhaitée<input name="date" type="date" required /></label><label>L’heure souhaitée<input name="time" type="time" value="18:30" required /></label>
 <label class="full">Un petit mot? <span class="small-note">(facultatif)</span><textarea name="message" rows="2" maxlength="1000" placeholder="Une préférence, une occasion à souligner…"></textarea></label>
 <button class="button green full" type="submit">Envoyer ma date à Yan</button><p class="form-status" id="restaurant-status" role="status" aria-live="polite"></p></form>
 <p class="small-note">Aucun paiement à faire ici. Yan te confirmera la réservation; l’envoi de la demande ne réserve pas encore de table.</p><a class="secondary-booking" href="${bookingUrl}" target="_blank" rel="noopener noreferrer">Voir les disponibilités chez Saison</a></div></article>
-      <article class="gift revanche"><div class="gift-copy"><p class="eyebrow">DEUXIÈME CADEAU</p><h3>On se prend<br />une <em>revanche?</em></h3><p>Un cadeau de <strong>60 $ chez La Revanche Resto-pub Ludique</strong> pour manger, boire et prolonger le plaisir entre deux parties.</p><p class="gift-terms-short">Nourriture et boissons · Accès-jeux en sus<br />Sous-total minimum de 60 $</p><a class="button red" href="https://www.larevanche.ca/" target="_blank" rel="noopener noreferrer">Découvrir La Revanche</a><details class="gift-details"><summary>Les détails du certificat-cadeau</summary><div><p><strong>Valeur : 60 $.</strong> Promotion valide jusqu’au 2 décembre 2027 à 20 h 14. Après cette date, le certificat conserve sa valeur d’achat de 30 $.</p><ul><li>Valide uniquement sur la nourriture et les boissons; les accès-jeux et l’achat de jeux sont exclus.</li><li>Sous-total de 60 $ ou plus, taxes en sus.</li><li>Maximum d’un code QR par personne, par visite et par facture; maximum de quatre codes QR par personne à l’achat.</li><li>Non monnayable, non transférable et non cumulable. Ne peut être jumelé à une autre offre ou promotion.</li><li>Offre exclusive à L’Antidote Mobile; le marchand ne peut pas l’offrir directement.</li><li>Présenter le certificat original sur téléphone ou sur papier à la succursale participante.</li><li>Le certificat se récupère dans le compte L’Antidote Mobile : « Mes achats », « Certificats actifs », puis « Utiliser l’offre ».</li></ul></div></details></div><div class="gift-art revanche-art" aria-hidden="true"><span class="tiny">LA REVANCHE · RESTO-PUB LUDIQUE</span><div class="dice"><span>⚄</span><span>⚂</span></div><span class="voucher-value">60<span>$</span></span><span class="art-note">À ton tour de te gâter.</span></div></article>
+      <article class="gift revanche"><div class="gift-copy"><p class="eyebrow">DEUXIÈME CADEAU</p><h3>On se prend<br />une <em>revanche?</em></h3><p>Un cadeau de <strong>60 $ chez La Revanche Resto-pub Ludique</strong> pour manger, boire et prolonger le plaisir entre deux parties.</p><p class="gift-terms-short">Nourriture et boissons · Accès-jeux en sus<br />Sous-total minimum de 60 $</p><a class="button revanche-button" href="https://www.larevanche.ca/" target="_blank" rel="noopener noreferrer">Découvrir La Revanche</a><details class="gift-details"><summary>Les détails du certificat-cadeau</summary><div><p><strong>Valeur : 60 $.</strong> Promotion valide jusqu’au 2 décembre 2027 à 20 h 14. Après cette date, le certificat conserve sa valeur d’achat de 30 $.</p><ul><li>Valide uniquement sur la nourriture et les boissons; les accès-jeux et l’achat de jeux sont exclus.</li><li>Sous-total de 60 $ ou plus, taxes en sus.</li><li>Maximum d’un code QR par personne, par visite et par facture; maximum de quatre codes QR par personne à l’achat.</li><li>Non monnayable, non transférable et non cumulable. Ne peut être jumelé à une autre offre ou promotion.</li><li>Offre exclusive à L’Antidote Mobile; le marchand ne peut pas l’offrir directement.</li><li>Présenter le certificat original sur téléphone ou sur papier à la succursale participante.</li><li>Le certificat se récupère dans le compte L’Antidote Mobile : « Mes achats », « Certificats actifs », puis « Utiliser l’offre ».</li></ul></div></details></div><div class="gift-art revanche-art" aria-hidden="true"><img class="revanche-logo" src="/branding/la-revanche.svg" alt="" loading="lazy" /><div class="dice"><span>⚄</span><span>⚂</span></div><span class="voucher-value">60<span>$</span></span><span class="art-note">À ton tour de te gâter.</span></div></article>
     </div></section>
     <section class="birthday-section wrap section-pad" aria-labelledby="birthday-heading"><span class="birthday-star" aria-hidden="true">✹</span><p class="eyebrow">IL RESTE UNE CHOSE À FÊTER</p><h2 id="birthday-heading">Joyeux anniv,<br /><em>MJ!</em></h2><p>Une autre bougie, encore plein de beaux moments.<br />Cette fois, le vœu est pour toi.</p><div class="birthday-music">${spotify("track", "7kyJ59WrcLEEnQVyTXtpua", "Joyeux anniversaire, version traditionnelle")}</div></section>
-    <section id="jeux" class="games-section section-pad" aria-labelledby="games-heading"><div class="wrap games-layout"><div class="games-copy"><p class="eyebrow">LA PAUSE SUR LA CHAISE DE CAMPING</p><h2 id="games-heading">Un p’tit sudoku<br /><em>entre deux fêtes?</em></h2><p>Deux grilles, zéro presse. Installe-toi, mets une toune et prends ton temps.</p><p class="game-instructions" id="sudoku-instructions">Chaque ligne, colonne et carré de 3 × 3 doit contenir les chiffres de 1 à 9, une seule fois chacun.</p><div class="games-music">${spotify("playlist", "37i9dQZF1DX6R7QUWePReA", "Classiques de Noël pour jouer au sudoku")}</div></div><div id="sudoku-container"></div></div></section>
+    <section id="jeux" class="games-section section-pad" aria-labelledby="games-heading"><div class="wrap games-layout"><div class="games-copy"><p class="eyebrow">LA PAUSE SUR LA CHAISE DE CAMPING</p><h2 id="games-heading">Un p’tit sudoku<br /><em>entre deux fêtes?</em></h2><div class="games-music">${spotify("playlist", "37i9dQZF1DX6R7QUWePReA", "Classiques de Noël pour jouer au sudoku")}</div></div><div id="sudoku-container"></div></div></section>
     <footer class="footer"><div class="garland footer-garland" aria-hidden="true">${lights}</div><p class="handwritten">Le meilleur reste à venir.</p><p>Joyeux Noël du campeur, MJ. Et bonne fête!</p><a href="#">Retour au sapin</a><span aria-hidden="true">⛺ ♥ 🎄</span></footer>
     <section id="dames" class="section-pad wrap" aria-label="Votre partie de dames"><div id="checkers-container"></div></section>
-    <section id="jasette" class="chat-section section-pad"><div class="wrap chat-layout"><div><p class="eyebrow">JUSTE NOUS DEUX</p><h2>On se garde<br /><em>une p’tite jasette?</em></h2><p>Les plans de souper, les bons coups aux jeux et les messages juste pour faire sourire.</p></div><div id="chat-container"></div></div></section>
+    <aside id="jasette" class="chat-dock" aria-label="La jasette à trois" hidden><button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false"><span aria-hidden="true">☏</span> La jasette</button><div id="chat-panel" class="chat-panel" hidden><div class="chat-panel-bar"><strong>MJ · Yan · Étienne IA</strong><button id="chat-minimize" aria-label="Réduire la jasette">✕</button></div><div id="chat-container"></div></div></aside>
   </main>
   <dialog id="photo-dialog" aria-label="Album photo"><button id="photo-close" class="dialog-close" aria-label="Fermer la photo">✕</button><figure><img id="photo-large" alt="" /><figcaption id="photo-caption"></figcaption></figure><div class="photo-controls"><button id="photo-prev">Photo précédente</button><span id="photo-count"></span><button id="photo-next">Photo suivante</button></div></dialog>
 `;
 
+document.querySelectorAll<HTMLDetailsElement>(".radio-player").forEach((details) => {
+  details.addEventListener("toggle", () => {
+    const iframe = details.querySelector<HTMLIFrameElement>("iframe")!;
+    if (details.open && !iframe.src) iframe.src = iframe.dataset.src!;
+  });
+});
+const chatDock = document.querySelector<HTMLElement>("#jasette")!;
+const chatPanel = document.querySelector<HTMLElement>("#chat-panel")!;
+const chatToggle = document.querySelector<HTMLButtonElement>("#chat-toggle")!;
+function showChat(open: boolean) {
+  chatPanel.hidden = !open;
+  chatToggle.setAttribute("aria-expanded", String(open));
+  if (open) {
+    const messages = document.querySelector<HTMLOListElement>(".chat-messages");
+    if (messages) messages.scrollTop = messages.scrollHeight;
+    document.querySelector<HTMLTextAreaElement>("#chat-text")?.focus();
+  } else chatToggle.focus();
+}
+chatToggle.addEventListener("click", () => showChat(Boolean(chatPanel.hidden)));
+document.querySelector("#chat-minimize")!.addEventListener("click", () => showChat(false));
+chatDock.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") showChat(false);
+});
+document.querySelector('nav a[href="#jasette"]')!.addEventListener("click", (event) => {
+  event.preventDefault();
+  if (!getCurrentUser()) openLogin();
+  else showChat(true);
+});
+const flight = document.querySelector<HyperframesPlayer>("#mj-flight-player")!;
+const flightButton = document.querySelector<HTMLButtonElement>("#flight-play")!;
+function flightReady() {
+  flightButton.disabled = false;
+  document.querySelector<HTMLElement>("#flight-status")!.hidden = true;
+}
+flight.addEventListener("ready", flightReady);
+if (flight.ready) flightReady();
+flight.addEventListener("error", () => {
+  document.querySelector("#flight-status")!.textContent =
+    "L’envol n’a pas pu charger. Réessaie en rechargeant la page.";
+});
+flightButton.addEventListener("click", () => {
+  if (flight.paused) flight.play();
+  else flight.pause();
+});
+for (const event of ["play", "pause"])
+  flight.addEventListener(event, () => {
+    flightButton.textContent = flight.paused ? "Faire voler MJ" : "Mettre l’envol sur pause";
+  });
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let motionPaused = reducedMotion.matches;
 const motionButton = document.querySelector<HTMLButtonElement>("#motion-toggle")!;
@@ -125,6 +178,7 @@ function syncMotion() {
   motionButton.textContent = motionPaused ? "Animer le camping" : "Calmer les animations";
   motionButton.setAttribute("aria-pressed", String(motionPaused));
   if (motionPaused && film.ready) film.pause();
+  if (motionPaused && flight.ready) flight.pause();
 }
 motionButton.addEventListener("click", () => {
   motionPaused = !motionPaused;
@@ -185,6 +239,7 @@ document.querySelector("#launch-film")!.addEventListener("click", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && film.ready) film.pause();
+  if (document.hidden && flight.ready) flight.pause();
 });
 
 const dialog = document.querySelector<HTMLDialogElement>("#photo-dialog")!;
@@ -217,15 +272,24 @@ dialog.addEventListener("keydown", (event) => {
 const checkers = setupCheckers(document.querySelector<HTMLElement>("#checkers-container")!);
 let cleanupSudoku: (() => void) | undefined;
 let cleanupChat: (() => void) | undefined;
+let cleanupVideo: (() => void) | undefined;
 let activeUserId: string | undefined;
 setupAuthUI({
   onSessionChange(user) {
     if (activeUserId === user?.id) return;
     cleanupSudoku?.();
     cleanupChat?.();
+    cleanupVideo?.();
     activeUserId = user?.id;
+    chatDock.hidden = !user;
+    if (!user) {
+      chatPanel.hidden = true;
+      chatToggle.setAttribute("aria-expanded", "false");
+      flight.pause();
+    }
     checkers.setUser(user);
     if (user) {
+      cleanupVideo = setupEtienneVideo(document.querySelector<HTMLElement>("#etienne-video")!);
       cleanupSudoku = setupSudokus(
         document.querySelector<HTMLDivElement>("#sudoku-container")!,
         user.id,

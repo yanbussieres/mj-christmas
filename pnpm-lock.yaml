@@ -215,6 +215,9 @@ importers:
       rapid-draughts:
         specifier: ^1.0.6
         version: 1.0.6
+      sudoku-dlx:
+        specifier: ^2.0.1
+        version: 2.0.1
       sudoku-gen:
         specifier: ^1.0.3
         version: 1.0.3
@@ -2326,6 +2329,10 @@ packages:
     resolution: {integrity: sha512-nlsLjRxRN2RPomw3r+e+oD3KQBbEbKK0+oBUATbodf5N38FlOMg/5nqV0CdClNvpVsjFLikD63H6dgKTgeuuUg==}
     engines: {node: '>=20.0.0'}
 
+  dancing-links@4.3.10:
+    resolution: {integrity: sha512-VKdWsQXJMIuZYz5t6haIIHwvhHIGm3aN33lS90gJTUaUXdYZvIxqAEHBJW7Wcn7sxNkk1R3OrfMxaWoKu/cNFg==}
+    engines: {node: '>=20.0.0'}
+
   defu@6.1.7:
     resolution: {integrity: sha512-7z22QmUWiQ/2d0KkdYmANbRUVABpZ9SNYyH5vx6PZ+nE5bcC0l7uFvEfHlyld/HcGBFTL536ClDt3DEcSlEJAQ==}
 
@@ -3034,6 +3041,11 @@ packages:
   strip-bom-string@1.0.0:
     resolution: {integrity: sha512-uCC2VHvQRYu+lMh4My/sFNmF2klFymLX1wHJeXnbEJERpV/ZsVuonzerjfrGpIGF7LBVa1O7i9kjiWvJiFck8g==}
     engines: {node: '>=0.10.0'}
+
+  sudoku-dlx@2.0.1:
+    resolution: {integrity: sha512-gMUEFyuGS5tHpt8QkQ0TRBglEJtqGDnPqxN7S9UG8r7gZuAnrMmSBYJVAt+oFxpHc3SyPJIGXg2NG9jFt1QMfg==}
+    engines: {node: '>=22.13.0'}
+    hasBin: true
 
   sudoku-gen@1.0.3:
     resolution: {integrity: sha512-eYRVf4MPEk9DSyA6H0/F1Jc3xH+EY5SiSL6LYom2JcTDTEIJ9Nt8KShbClHlnJgqrUC4vH9syGCFp3R+7xG/mg==}
@@ -4701,6 +4713,8 @@ snapshots:
 
   cssomnom@0.1.12: {}
 
+  dancing-links@4.3.10: {}
+
   defu@6.1.7: {}
 
   dequal@2.0.3: {}
@@ -5362,6 +5376,10 @@ snapshots:
   std-env@4.3.0: {}
 
   strip-bom-string@1.0.0: {}
+
+  sudoku-dlx@2.0.1:
+    dependencies:
+      dancing-links: 4.3.10
 
   sudoku-gen@1.0.3: {}
 

@@ -120,3 +120,104 @@
     height: 300px;
   }
 }
+.chat-chef-disclosure {
+  padding: 0.8rem 1.3rem;
+  margin: 0;
+  background: #f6efd9;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  color: #6b6247;
+}
+.chat-chef-disclosure strong {
+  color: #384c36;
+  font-size: 0.8rem;
+}
+.chat-messages .chat-chef {
+  background: #fff0cc;
+  border: 1px solid #dfc78c;
+  max-width: 94%;
+}
+.chat-messages .chat-chef strong {
+  color: #91632f;
+}
+.chat-chef-jobs {
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: #755d34;
+  padding: 0 1.3rem;
+}
+.chat-chef-jobs > div {
+  padding: 0.5rem 0;
+}
+.chat-chef-jobs button,
+.chat-invite-chef,
+.chat-voice button {
+  border: 1px solid #d5c9ab;
+  border-radius: 1rem;
+  background: #fff8e7;
+  color: #735b34;
+  padding: 0.4rem 0.7rem;
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.chat-chef-jobs button {
+  margin-left: 0.5rem;
+}
+.chat-invite-chef {
+  margin-top: 0.6rem;
+}
+.chat-voice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+}
+.chat-voice label {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0;
+  font-weight: 400;
+  font-size: 0.73rem;
+}
+.chat-voice input {
+  width: 15px;
+  height: 15px;
+  accent-color: #a83e32;
+}
+.chat-voice small {
+  font-size: 0.65rem;
+}
+.chat-voice button[hidden],
+.chat-chef-jobs button[hidden] {
+  display: none;
+}
+.chat-chef-sources {
+  font-size: 0.7rem;
+  color: #6c725d;
+  line-height: 1.6;
+  margin-top: 0.8rem;
+}
+.chat-chef-sources summary {
+  cursor: pointer;
+}
+.chat-chef-sources a {
+  color: #876334;
+  text-decoration: underline;
+}
+.chat-invite-chef:focus-visible,
+.chat-voice button:focus-visible,
+.chat-chef-jobs button:focus-visible {
+  outline: 3px solid #a83e32;
+  outline-offset: 3px;
+}
+
+.chat-chef-avatar {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  float: left;
+  margin: 0 0.5rem 0.2rem 0;
+}

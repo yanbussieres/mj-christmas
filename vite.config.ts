@@ -7,7 +7,7 @@ export default defineConfig({
     client: {
       build: {
         rolldownOptions: {
-          input: { main: "index.html", montage: "montage/index.html" },
+          input: { main: "index.html", montage: "montage/index.html", flight: "flight/index.html" },
         },
       },
     },

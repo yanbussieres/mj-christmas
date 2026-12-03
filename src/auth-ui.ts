@@ -35,10 +35,10 @@ export function setupAuthUI({
   welcome.id = "auth-welcome";
   welcome.setAttribute("aria-labelledby", "auth-welcome-title");
   welcome.innerHTML = `
-    <div class="auth-welcome-backdrop" aria-hidden="true"><img src="/photos/baby-boy.webp" alt="" /><div class="auth-welcome-snow">✦<span>✧</span><span>✶</span><span>✧</span><span>✦</span></div></div>
+    <div class="auth-welcome-backdrop" aria-hidden="true"><img src="/photos/improvise.webp" alt="" /><div class="auth-welcome-snow">✦<span>✧</span><span>✶</span><span>✧</span><span>✦</span></div></div>
     <div class="auth-welcome-top"><span class="auth-welcome-brand">⛺ LE CAMPING À MJ<small>NOËL + ANNIVERSAIRE</small></span><button type="button" id="auth-welcome-motion" aria-pressed="false">Calmer le party</button></div>
-    <div class="auth-welcome-layout"><div class="auth-welcome-copy"><p class="auth-welcome-eyebrow">LA RÉCEPTION EST OUVERTE</p><h1 id="auth-welcome-title">Ho! Ho!<br />Bienvenue au<br /><em>camping.</em></h1><p>Le sapin est prêt. Baby Boy aussi.<br />Il manque juste ta connexion.</p><button type="button" class="auth-welcome-enter">Entrer au camping</button><span class="auth-welcome-note">Un petit coin rien que pour MJ et Yan.</span></div>
-    <div class="auth-welcome-movie"><div class="auth-welcome-sticker" aria-hidden="true">BONNE FÊTE<br />ET JOYEUX<br />TOUT! ✹</div><hyperframes-player id="auth-welcome-film" src="/montage/index.html" width="1920" height="1080" range-start="17" range-end="26" muted audio-locked loop disable-click-to-play assets-loading-ui="none" aria-hidden="true" tabindex="-1"></hyperframes-player><p>Baby Boy et le comité d’accueil</p></div></div>
+    <div class="auth-welcome-layout"><div class="auth-welcome-copy"><p class="auth-welcome-eyebrow">LA RÉCEPTION EST OUVERTE</p><h1 id="auth-welcome-title">Ho! Ho!<br />Bienvenue au<br /><em>camping.</em></h1><p>Le sapin est prêt. Les lumières aussi.<br />Il manque juste ta connexion.</p><button type="button" class="auth-welcome-enter">Entrer au camping</button><span class="auth-welcome-note">Un petit coin rien que pour MJ et Yan.</span></div>
+    <div class="auth-welcome-movie"><div class="auth-welcome-sticker" aria-hidden="true">BONNE FÊTE<br />ET JOYEUX<br />TOUT! ✹</div><hyperframes-player id="auth-welcome-film" src="/montage/index.html" width="1920" height="1080" range-start="0" range-end="6" muted audio-locked loop disable-click-to-play assets-loading-ui="none" aria-hidden="true" tabindex="-1"></hyperframes-player><p>Le camping prépare son grand accueil</p></div></div>
     <p class="auth-welcome-footer">Guirlandes allumées. Souvenirs bien au chaud.</p>`;
   document.body.appendChild(welcome);
   const welcomeFilm = welcome.querySelector<HyperframesPlayer>("#auth-welcome-film")!;

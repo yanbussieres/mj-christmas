@@ -1,6 +1,6 @@
 # Le camping à MJ
 
-Site personnel en français canadien : Noël du campeur, anniversaire, montage HyperFrames, cadeaux, sudokus et conversation privée.
+Site personnel en français canadien : Noël du campeur, anniversaire, montage HyperFrames, cadeaux, sudokus, dames et jasette partagée.
 
 ## Décision actuelle
 
@@ -8,15 +8,20 @@ Cloudflare remplace GitHub Pages à la demande de Yan. Application native Void (
 
 Deux comptes seulement : MJ et Yan. L’inscription publique est désactivée. Les mots de passe sont choisis par liens temporaires; aucun mot de passe ou certificat-cadeau échangeable n’est dans le dépôt.
 
+Décision de Yan du 3 décembre 2026 (remplace la jasette à deux du commit `4d0c594`) : une seule conversation commune MJ + Yan + Étienne du camping, dans une bulle flottante. Le personnage IA répond uniquement à `@etienne` ou `@étienne`; les réponses et messages partagent le même historique Durable Object. Lecture vocale facultative par synthèse du navigateur, sans clonage de la voix réelle. Les dix derniers messages sont transmis au modèle uniquement lors d’une mention.
+
+Cloudflare AI Gateway `mj-christmas` sert les appels natifs `void/ai`. Pour les sudokus supplémentaires, le modèle choisit un titre, un encouragement et une permutation des chiffres; `sudoku-gen` construit la grille et `sudoku-dlx` en vérifie la solution unique. Les grilles originales et toutes les progressions restent conservées. Les deux fonctions IA ont des limites séparées par utilisateur; aucun secret côté client.
+
 ## Développement
 
 ```sh
 vp install
+vpx void connect --platform cloudflare
 vpx void prepare
 vp run dev
 ```
 
-Déclarer `OWNER_EMAIL` et `MJ_EMAIL` dans le fichier local `.env`. Void intercepte les courriels en développement dans sa boîte locale; il n’envoie pas de courriels réels.
+Déclarer `OWNER_EMAIL` et `MJ_EMAIL` dans le fichier local `.env`. La connexion Cloudflare active le binding Workers AI distant : les essais IA locaux utilisent le vrai modèle et le quota du compte. Void intercepte les courriels en développement dans sa boîte locale; il n’envoie pas de courriels réels.
 
 ```sh
 vp check
@@ -39,3 +44,13 @@ La demande de restaurant envoie une date souhaitée à Yan; elle ne confirme pas
 Les originaux `photo-mj/` sont ignorés; `public/photos` contient les sélections optimisées sans métadonnées EXIF. L’écran de connexion protège les fonctions privées, pas l’accès direct aux photos publiques.
 
 Les vérifications GitHub s’exécutent sur `main`. La publication Cloudflare est effectuée avec `cf` depuis le poste authentifié; les commits sont conventionnels, directement sur `main`, conformément à la demande de Yan.
+
+## Personnage et animations
+
+Étienne est un personnage cartoon fictif inspiré de contenus publics, jamais une représentation officielle. Sources de style et faits : [son profil](https://linktr.ee/etienne.nadeauu), [ses publications de cuisine](https://etiennenadeau.gronda.com/), [sa présentation professionnelle](https://asginfluence.com/etiennenadeau). Le contexte conservateur est dans `server/chef-context.ts`.
+
+Les photobombs utilisent deux poses générées par l’outil intégré imagegen, enregistrées dans `public/animations/etienne-bonjour.png` et `etienne-degustation.png` (versions WebP pour le site). Prompts : cartoon éditorial reconnaissable d’après une capture publique, casquette noire, t-shirt gris et tablier rayé, fond transparent; pose 1 sourire et pouce levé, pose 2 geste de dégustation et pain doré. La découpe `mj-flying.png` préserve MJ, ses vêtements, les ailes néon et l’auréole en retirant le fond. Animation HyperFrames/GSAP de 12 secondes, contrôlable et respectant la réduction du mouvement.
+
+La réplique vidéo vient du [pain doré public](https://www.facebook.com/reel/1665157101760038/), 56,4 secondes jusqu’à la fin : lecteur Facebook officiel chargé au clic, vraie voix originale. Elle reste distincte de la voix de synthèse du personnage. La lecture dépend des autorisations et disponibilités Facebook; un lien source demeure accessible.
+
+Le cadeau La Revanche reprend le [logo horizontal officiel](https://larevanche.ca/assets/themes/larevanche/img/la-revanche-blanc-horiz.svg), le jaune `#FFCD00`, le noir et le crème du [site du marchand](https://larevanche.ca/). Les modalités du certificat restent inchangées.

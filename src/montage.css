@@ -385,3 +385,16 @@ em {
 .confetti-3 {
   color: #a5cead;
 }
+.film-photo .film-cameo {
+  position: absolute;
+  width: 40%;
+  height: auto;
+  right: 15px;
+  bottom: 64px;
+  object-fit: contain;
+  z-index: 1;
+  transform: rotate(-8deg);
+}
+.photo-c > img {
+  object-fit: contain;
+}

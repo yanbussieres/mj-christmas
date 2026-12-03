@@ -1,33 +1,200 @@
 type Difficulty = "easy" | "medium";
-type SavedPuzzle = { difficulty: Difficulty; puzzle: string; values: string; revision: number };
+type SavedPuzzle = {
+  id: string;
+  title: string;
+  description: string;
+  difficulty: Difficulty;
+  puzzle: string;
+  values: string;
+  revision: number;
+};
+type HistoryEntry = { id: string; title: string; createdAt: string; complete: boolean };
 type PuzzleState = SavedPuzzle & { dirty: boolean; saving: boolean };
 
 export function setupSudokus(container: HTMLElement, userId: string) {
-  const difficulties: Difficulty[] = ["easy", "medium"];
-  const states = new Map<Difficulty, PuzzleState>();
+  const states = new Map<string, PuzzleState>();
+  const selected = new Map<Difficulty, string>();
+  const history = new Map<Difficulty, { puzzles: HistoryEntry[]; next: string | null }>();
+  const pending = new Map<Difficulty, string>();
+  const key = (difficulty: Difficulty, id = selected.get(difficulty) ?? "original") =>
+    `${difficulty}:${id}`;
+  const getState = (difficulty: Difficulty) => states.get(key(difficulty));
+  const url = (difficulty: Difficulty, id: string, action = "") =>
+    `/api/sudoku/${difficulty}${action}?puzzle=${encodeURIComponent(id)}`;
+  let generating = false;
   let disposed = false;
   const lifetime = new AbortController();
   let active: Difficulty = "easy";
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  container.innerHTML = `<div class="sudoku-card"><div class="sudoku-tabs" role="group" aria-label="Choisir une grille"><button data-puzzle="easy" aria-pressed="true">Au calme · Facile</button><button data-puzzle="medium" aria-pressed="false">Le défi · Moyen</button></div><h3 id="sudoku-title">Au calme</h3><p class="save-status" role="status">Chargement de ta grille…</p><div class="sudoku-grid" role="group" aria-labelledby="sudoku-title" aria-describedby="sudoku-instructions"></div><div class="sudoku-actions"><button class="button green" id="sudoku-check" disabled>Vérifier ma grille</button><button class="text-button" id="sudoku-reset" disabled>Effacer mes réponses</button></div><p class="sudoku-status" role="status" aria-live="polite">Ta progression te suit sur tous tes appareils.</p><button class="text-button" id="sudoku-retry" hidden>Réessayer</button></div>`;
+  container.innerHTML = `<div class="sudoku-card"><div class="sudoku-tabs" role="group" aria-label="Choisir une grille"><button data-puzzle="easy" aria-pressed="true">Au calme · Facile</button><button data-puzzle="medium" aria-pressed="false">Le défi · Moyen</button></div><div class="sudoku-library"><label for="sudoku-history">Mes grilles sauvegardées</label><select id="sudoku-history" aria-label="Reprendre une grille sauvegardée"></select><button class="button green" id="sudoku-new">Une nouvelle grille ✨</button></div><h3 id="sudoku-title">Au calme</h3><p class="sudoku-description"></p><p class="save-status" role="status">Chargement de ta grille…</p><div class="sudoku-grid" role="group" aria-labelledby="sudoku-title"></div><div class="sudoku-actions"><button class="button green" id="sudoku-check" disabled>Vérifier ma grille</button><button class="text-button" id="sudoku-reset" disabled>Effacer mes réponses</button></div><p class="sudoku-status" role="status" aria-live="polite">Ta progression te suit sur tous tes appareils.</p><button class="text-button" id="sudoku-retry" hidden>Réessayer</button></div>`;
   const grid = container.querySelector<HTMLDivElement>(".sudoku-grid")!;
   const status = container.querySelector<HTMLParagraphElement>(".sudoku-status")!;
   const saveStatus = container.querySelector<HTMLParagraphElement>(".save-status")!;
   const checkButton = container.querySelector<HTMLButtonElement>("#sudoku-check")!;
   const resetButton = container.querySelector<HTMLButtonElement>("#sudoku-reset")!;
   const retryButton = container.querySelector<HTMLButtonElement>("#sudoku-retry")!;
+  const historySelect = container.querySelector("select")!;
+  const newButton = container.querySelector<HTMLButtonElement>("#sudoku-new")!;
+  const description = container.querySelector<HTMLParagraphElement>(".sudoku-description")!;
   const headers = { "Content-Type": "application/json" };
+  function renderHistory() {
+    const current = selected.get(active) ?? "original";
+    historySelect.replaceChildren();
+    const original = document.createElement("option");
+    original.value = "original";
+    original.textContent = "Ma grille originale";
+    historySelect.appendChild(original);
+    for (const item of history.get(active)?.puzzles ?? []) {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = `${item.title}${item.complete ? " · Réussie ✓" : ""}`;
+      historySelect.appendChild(option);
+    }
+    if (history.get(active)?.next) {
+      const more = document.createElement("option");
+      more.value = "older";
+      more.textContent = "Voir les grilles plus anciennes…";
+      historySelect.appendChild(more);
+    }
+    historySelect.value = current;
+  }
+  async function loadHistory(difficulty: Difficulty, older = false) {
+    const previous = history.get(difficulty);
+    const cursor = older ? previous?.next : null;
+    const response = await fetch(
+      `/api/sudoku/${difficulty}/history${cursor ? `?before=${encodeURIComponent(cursor)}` : ""}`,
+      { signal: lifetime.signal },
+    );
+    if (!response.ok) throw new Error("Ton historique n’a pas pu charger.");
+    const page = (await response.json()) as { puzzles: HistoryEntry[]; next: string | null };
+    history.set(difficulty, {
+      puzzles: older ? [...previous!.puzzles, ...page.puzzles] : page.puzzles,
+      next: page.next,
+    });
+    if (active === difficulty) renderHistory();
+  }
+  async function openDifficulty(difficulty: Difficulty) {
+    try {
+      if (!history.has(difficulty)) await loadHistory(difficulty);
+      if (!selected.has(difficulty))
+        selected.set(difficulty, history.get(difficulty)?.puzzles[0]?.id ?? "original");
+    } catch {
+      if (active === difficulty && !disposed)
+        status.textContent =
+          "Historique indisponible pour le moment. Ta grille originale reste accessible.";
+    }
+    if (!disposed) await load(difficulty);
+  }
+  historySelect.addEventListener("change", async () => {
+    const difficulty = active;
+    if (historySelect.value === "older") {
+      try {
+        await loadHistory(difficulty, true);
+      } catch {
+        status.textContent = "Les anciennes grilles n’ont pas chargé. Réessaie.";
+        renderHistory();
+      }
+      return;
+    }
+    void save(difficulty);
+    selected.set(difficulty, historySelect.value);
+    render();
+    await load(difficulty);
+  });
+  newButton.addEventListener("click", async () => {
+    if (generating) return;
+    const difficulty = active;
+    void save(difficulty);
+    const requestId = pending.get(difficulty) ?? crypto.randomUUID();
+    pending.set(difficulty, requestId);
+    generating = true;
+    render();
+    status.textContent =
+      "Une ambiance imaginée par l’IA, une grille vérifiée. Tes autres grilles restent sauvegardées.";
+    try {
+      const deadline = Date.now() + 40000;
+      let created: SavedPuzzle | undefined;
+      do {
+        const response = await fetch(`/api/sudoku/${difficulty}/new`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ requestId }),
+          signal: lifetime.signal,
+        });
+        const result = (await response.json()) as SavedPuzzle & {
+          error?: string;
+          retryable?: boolean;
+        };
+        if (response.status === 202) {
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+          continue;
+        }
+        if (!response.ok) {
+          if (result.retryable || response.status === 429) pending.delete(difficulty);
+          throw new Error(result.error || "La nouvelle grille n’a pas pu être créée.");
+        }
+        created = result;
+        break;
+      } while (Date.now() < deadline && !disposed);
+      if (!created)
+        throw new Error(
+          "La création prend un peu plus de temps. Reclique pour retrouver la même demande.",
+        );
+      pending.delete(difficulty);
+      states.set(key(difficulty, created.id), { ...created, dirty: false, saving: false });
+      selected.set(difficulty, created.id);
+      const previous = history.get(difficulty) ?? { puzzles: [], next: null };
+      history.set(difficulty, {
+        ...previous,
+        puzzles: [
+          {
+            id: created.id,
+            title: created.title,
+            createdAt: new Date().toISOString(),
+            complete: false,
+          },
+          ...previous.puzzles.filter((item) => item.id !== created!.id),
+        ],
+      });
+      if (active === difficulty && !disposed) {
+        render();
+        status.textContent =
+          "Ta nouvelle grille est prête! Retrouve les autres dans « Mes grilles sauvegardées ».";
+      }
+    } catch (error) {
+      if (!disposed)
+        status.textContent =
+          error instanceof Error
+            ? error.message
+            : "La création est indisponible. Tes grilles sont intactes.";
+    } finally {
+      generating = false;
+      if (!disposed) {
+        newButton.disabled = false;
+        newButton.textContent = "Une nouvelle grille ✨";
+      }
+    }
+  });
   function draft(state: PuzzleState) {
     try {
-      localStorage.setItem(`camping-sudoku-${userId}-${state.difficulty}`, JSON.stringify(state));
+      localStorage.setItem(
+        `camping-sudoku-${userId}-${state.difficulty}${state.id === "original" ? "" : `-${state.id}`}`,
+        JSON.stringify(state),
+      );
     } catch {
       /* Server saving remains available when browser storage is disabled. */
     }
   }
   function render() {
-    const state = states.get(active);
+    const state = getState(active);
     container.querySelector("#sudoku-title")!.textContent =
-      active === "easy" ? "Au calme" : "Le défi";
+      state?.title ?? (active === "easy" ? "Au calme" : "Le défi");
+    description.textContent = state?.description ?? "";
+    newButton.disabled = generating;
+    newButton.textContent = generating
+      ? "Les lutins préparent ta grille…"
+      : "Une nouvelle grille ✨";
+    renderHistory();
     container
       .querySelectorAll<HTMLButtonElement>("[data-puzzle]")
       .forEach((button) =>
@@ -50,21 +217,24 @@ export function setupSudokus(container: HTMLElement, userId: string) {
     saveStatus.textContent = state.dirty ? "Sauvegarde en attente…" : "Progression sauvegardée";
   }
   async function load(difficulty: Difficulty) {
-    if (states.has(difficulty)) {
+    const id = selected.get(difficulty) ?? "original";
+    if (states.has(key(difficulty, id))) {
       render();
       return;
     }
-    if (active === difficulty) {
+    if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
       saveStatus.textContent = "Chargement de ta grille…";
       retryButton.hidden = true;
     }
     try {
-      const response = await fetch(`/api/sudoku/${difficulty}`, { headers });
+      const response = await fetch(url(difficulty, id), { headers, signal: lifetime.signal });
       if (!response.ok) throw new Error("Ta grille n’a pas pu charger. Réessaie dans un instant.");
       const result = (await response.json()) as SavedPuzzle;
       const state: PuzzleState = { ...result, difficulty, dirty: false, saving: false };
       try {
-        const raw = localStorage.getItem(`camping-sudoku-${userId}-${difficulty}`);
+        const raw = localStorage.getItem(
+          `camping-sudoku-${userId}-${difficulty}${id === "original" ? "" : `-${id}`}`,
+        );
         const previous = raw ? (JSON.parse(raw) as PuzzleState) : null;
         if (
           previous?.dirty &&
@@ -80,12 +250,12 @@ export function setupSudokus(container: HTMLElement, userId: string) {
         /* A stale local draft must not prevent loading the server copy. */
       }
       if (disposed) return;
-      states.set(difficulty, state);
-      if (active === difficulty) {
+      states.set(key(difficulty, id), state);
+      if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
         render();
         status.textContent = "Ta progression te suit sur tous tes appareils.";
       }
-      if (state.dirty) void save(difficulty);
+      if (state.dirty) void save(difficulty, id);
     } catch {
       if (active === difficulty && !disposed) {
         saveStatus.textContent = "Ta grille n’a pas pu charger. Vérifie ta connexion et réessaie.";
@@ -93,14 +263,14 @@ export function setupSudokus(container: HTMLElement, userId: string) {
       }
     }
   }
-  async function save(difficulty: Difficulty) {
-    const state = states.get(difficulty);
+  async function save(difficulty: Difficulty, id = selected.get(difficulty) ?? "original") {
+    const state = states.get(key(difficulty, id));
     if (disposed || !state || !state.dirty || state.saving) return;
     state.saving = true;
     const sentValues = state.values;
     if (active === difficulty) saveStatus.textContent = "Sauvegarde en cours…";
     try {
-      const response = await fetch(`/api/sudoku/${difficulty}`, {
+      const response = await fetch(url(difficulty, id), {
         method: "PUT",
         headers,
         body: JSON.stringify({ values: sentValues, revision: state.revision }),
@@ -116,7 +286,7 @@ export function setupSudokus(container: HTMLElement, userId: string) {
         state.revision = result.revision;
         state.dirty = false;
         draft(state);
-        if (active === difficulty) {
+        if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
           render();
           status.textContent =
             "Une progression plus récente a été retrouvée dans un autre onglet. Elle est maintenant affichée.";
@@ -126,13 +296,13 @@ export function setupSudokus(container: HTMLElement, userId: string) {
         state.revision = result.revision;
         state.dirty = state.values !== sentValues;
         draft(state);
-        if (active === difficulty) {
+        if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
           saveStatus.textContent = state.dirty ? "Sauvegarde en cours…" : "Progression sauvegardée";
           retryButton.hidden = true;
         }
       }
     } catch {
-      if (active === difficulty) {
+      if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
         saveStatus.textContent =
           "Hors connexion : réponses conservées ici, sauvegarde serveur en attente.";
         retryButton.hidden = false;
@@ -141,11 +311,11 @@ export function setupSudokus(container: HTMLElement, userId: string) {
       return;
     }
     state.saving = false;
-    if (state.dirty) void save(difficulty);
+    if (state.dirty) void save(difficulty, id);
   }
   grid.addEventListener("input", (event) => {
     const input = event.target as HTMLInputElement;
-    const state = states.get(active)!;
+    const state = getState(active)!;
     const value =
       input.value.split("").findLast((character) => "123456789".includes(character)) ?? "";
     input.value = value;
@@ -159,7 +329,8 @@ export function setupSudokus(container: HTMLElement, userId: string) {
     saveStatus.textContent = "Sauvegarde en attente…";
     if (saveTimer) clearTimeout(saveTimer);
     const difficulty = active;
-    saveTimer = setTimeout(() => void save(difficulty), 350);
+    const id = state.id;
+    saveTimer = setTimeout(() => void save(difficulty, id), 350);
   });
   grid.addEventListener("keydown", (event) => {
     const input = event.target as HTMLInputElement;
@@ -184,16 +355,17 @@ export function setupSudokus(container: HTMLElement, userId: string) {
       void save(active);
       active = button.dataset.puzzle as Difficulty;
       render();
-      void load(active);
+      void openDifficulty(active);
     }),
   );
   checkButton.addEventListener("click", async () => {
     const difficulty = active;
-    const state = states.get(difficulty)!;
+    const state = getState(difficulty)!;
+    const id = state.id;
     const checkedValues = state.values;
     checkButton.disabled = true;
     try {
-      const response = await fetch(`/api/sudoku/${difficulty}/check`, {
+      const response = await fetch(url(difficulty, id, "/check"), {
         method: "POST",
         headers,
         body: JSON.stringify({ values: checkedValues }),
@@ -205,7 +377,8 @@ export function setupSudokus(container: HTMLElement, userId: string) {
         error?: string;
       };
       if (!response.ok) throw new Error(result.error || "La vérification n’a pas fonctionné.");
-      if (active !== difficulty || state.values !== checkedValues) return;
+      if (active !== difficulty || getState(active)?.id !== id || state.values !== checkedValues)
+        return;
       grid.querySelectorAll<HTMLInputElement>("input").forEach((input, index) => {
         const incorrect = (result.incorrect as number[]).includes(index);
         input.classList.toggle("incorrect", incorrect);
@@ -222,11 +395,11 @@ export function setupSudokus(container: HTMLElement, userId: string) {
       status.textContent =
         "La vérification est momentanément indisponible. Tes réponses sont conservées.";
     } finally {
-      checkButton.disabled = !states.has(active);
+      checkButton.disabled = !getState(active);
     }
   });
   resetButton.addEventListener("click", () => {
-    const state = states.get(active)!;
+    const state = getState(active)!;
     state.values = state.puzzle;
     state.dirty = true;
     draft(state);
@@ -235,27 +408,28 @@ export function setupSudokus(container: HTMLElement, userId: string) {
     void save(active);
   });
   retryButton.addEventListener("click", () => {
-    if (states.has(active)) void save(active);
+    if (getState(active)) void save(active);
     else void load(active);
   });
   window.addEventListener(
     "online",
     () =>
-      difficulties.forEach((difficulty) => {
-        if (states.get(difficulty)?.dirty) void save(difficulty);
+      [...states.values()].forEach((state) => {
+        if (state.dirty) void save(state.difficulty, state.id);
       }),
     { signal: lifetime.signal },
   );
   window.addEventListener(
     "pagehide",
     () =>
-      difficulties.forEach((difficulty) => {
-        if (states.get(difficulty)?.dirty) void save(difficulty);
+      [...states.values()].forEach((state) => {
+        if (state.dirty) void save(state.difficulty, state.id);
       }),
     { signal: lifetime.signal },
   );
-  void load(active);
+  void openDifficulty(active);
   return () => {
+    for (const state of states.values()) if (state.dirty) void save(state.difficulty, state.id);
     disposed = true;
     lifetime.abort();
     if (saveTimer) clearTimeout(saveTimer);

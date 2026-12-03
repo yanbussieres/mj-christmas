@@ -17,6 +17,7 @@
     "gsap": "^3.15.1",
     "hono": "4.13.19",
     "rapid-draughts": "^1.0.6",
+    "sudoku-dlx": "^2.0.1",
     "sudoku-gen": "^1.0.3",
     "zod": "^4.6.7"
   },

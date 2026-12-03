@@ -1,14 +1,16 @@
 import { getSession } from "void/auth";
 import { db, and, eq, gt } from "void/db";
-import { defineRoom } from "void/ws";
+import { defineRoom, type RoomContext } from "void/ws";
+import { ai } from "void/ai";
+import { chefMessages, mentionsChef } from "../server/chef-context";
 import { z } from "zod";
 import { isAllowedEmail } from "../server/auth-policy";
 
 export const chatMessageSchema = z.object({
   id: z.uuid(),
-  text: z.string().min(1).max(1000),
+  text: z.string().min(1).max(1600),
   userId: z.string().min(1),
-  name: z.enum(["MJ", "Yan"]),
+  name: z.enum(["MJ", "Yan", "Étienne du camping · IA"]),
   createdAt: z.iso.datetime(),
   sequence: z.number().int().positive(),
 });
@@ -23,9 +25,137 @@ const serverMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("chat.history"), messages: z.array(chatMessageSchema).max(100) }),
   z.object({ type: z.literal("chat.message"), message: chatMessageSchema }),
   z.object({ type: z.literal("chat.error"), message: z.string() }),
+  z.object({
+    type: z.literal("chat.chef-status"),
+    requestId: z.uuid(),
+    status: z.enum(["thinking", "error", "done"]),
+    message: z.string(),
+  }),
 ]);
 const connectionStateSchema = z.object({ sessionId: z.string(), userId: z.string() });
 type ChatMessage = z.infer<typeof chatMessageSchema>;
+type ChatContext = RoomContext<z.infer<typeof serverMessageSchema>>;
+type ChefJob = {
+  status: "pending" | "failed" | "done";
+  attempt: number;
+  leaseUntil: number;
+  responseId: string;
+};
+const chefResponse = z.object({ response: z.string().trim().min(1).max(1600) });
+async function closeExpiredConnections(context: ChatContext) {
+  for (const connection of context.room.getConnections()) {
+    const connected = connectionStateSchema.safeParse(connection.state);
+    const current = connected.success
+      ? await liveSession(connected.data.sessionId, connected.data.userId)
+      : null;
+    if (!current || !isAllowedEmail(current.email, context.env))
+      connection.close(4001, "Session terminée");
+  }
+}
+async function summonChef(context: ChatContext, trigger: ChatMessage) {
+  const key = `chef:${trigger.id}`;
+  const claim = await context.storage.transaction(async (tx) => {
+    const job = await tx.get<ChefJob>(key);
+    if (job?.status === "done") return { kind: "done" as const, job };
+    if (job?.status === "pending" && job.leaseUntil > Date.now())
+      return { kind: "pending" as const, job };
+    const next: ChefJob = {
+      status: "pending",
+      attempt: (job?.attempt ?? 0) + 1,
+      leaseUntil: Date.now() + 90000,
+      responseId: job?.responseId ?? crypto.randomUUID(),
+    };
+    await tx.put(key, next);
+    return { kind: "claimed" as const, job: next };
+  });
+  if (claim.kind === "done") {
+    await context.connection.send({
+      type: "chat.chef-status",
+      requestId: trigger.id,
+      status: "done",
+      message: "La réponse du chef est déjà sauvegardée.",
+    });
+    return;
+  }
+  if (claim.kind === "pending") {
+    await context.connection.send({
+      type: "chat.chef-status",
+      requestId: trigger.id,
+      status: "thinking",
+      message: "Le chef fait déjà mijoter une réponse.",
+    });
+    return;
+  }
+  await closeExpiredConnections(context);
+  await context.room.broadcast({
+    type: "chat.chef-status",
+    requestId: trigger.id,
+    status: "thinking",
+    message: "Étienne du camping fait mijoter une idée…",
+  });
+  try {
+    const limiter = context.env.CHEF_RATE_LIMITER;
+    if (!limiter) throw new Error("unavailable");
+    const limit = await limiter.limit({ key: `chef:${trigger.userId}` });
+    if (!limit.success) throw new Error("rate-limit");
+    const history = ((await context.storage.get<ChatMessage[]>("history")) ?? []).filter(
+      (message) => message.sequence <= trigger.sequence,
+    );
+    const result = await ai.run(
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+      { messages: chefMessages(history), max_tokens: 300, temperature: 0.65 },
+      { gateway: { id: "mj-christmas", skipCache: true }, signal: AbortSignal.timeout(25000) },
+    );
+    const answer = chefResponse.parse(result).response;
+    const reply = await context.storage.transaction(async (tx) => {
+      const job = await tx.get<ChefJob>(key);
+      if (!job || job.attempt !== claim.job.attempt || job.status !== "pending") return null;
+      const saved = (await tx.get<ChatMessage[]>("history")) ?? [];
+      const sequence = ((await tx.get<number>("sequence")) ?? 0) + 1;
+      const message: ChatMessage = {
+        id: job.responseId,
+        userId: "chef-etienne-ai",
+        name: "Étienne du camping · IA",
+        text: answer,
+        sequence,
+        createdAt: new Date().toISOString(),
+      };
+      await tx.put({
+        history: [...saved, message].slice(-500),
+        sequence,
+        [key]: { ...job, status: "done", leaseUntil: 0 },
+      });
+      return message;
+    });
+    if (!reply) return;
+    await closeExpiredConnections(context);
+    await context.room.broadcast({ type: "chat.message", message: reply });
+    await context.room.broadcast({
+      type: "chat.chef-status",
+      requestId: trigger.id,
+      status: "done",
+      message: "La réponse du chef est sauvegardée.",
+    });
+  } catch (error) {
+    const changed = await context.storage.transaction(async (tx) => {
+      const job = await tx.get<ChefJob>(key);
+      if (!job || job.attempt !== claim.job.attempt || job.status !== "pending") return false;
+      await tx.put(key, { ...job, status: "failed", leaseUntil: 0 });
+      return true;
+    });
+    if (!changed) return;
+    await closeExpiredConnections(context);
+    await context.room.broadcast({
+      type: "chat.chef-status",
+      requestId: trigger.id,
+      status: "error",
+      message:
+        error instanceof Error && error.message === "rate-limit"
+          ? "Petite pause en cuisine! Attends une minute avant de réessayer."
+          : "Le chef est momentanément indisponible. Vous pouvez continuer à discuter.",
+    });
+  }
+}
 
 async function liveSession(sessionId: string, userId: string) {
   const { sessionTable, userTable } = await import("@auth-schema");
@@ -61,6 +191,19 @@ export default defineRoom({
     context.connection.setState({ sessionId: session.id, userId: context.user.id });
     const history = (await context.storage.get<ChatMessage[]>("history")) ?? [];
     await context.connection.send({ type: "chat.history", messages: history.slice(-100) });
+    // Offer explicit recovery after an interrupted model call; never summon on reconnect.
+    for (const message of history
+      .filter((message) => message.userId === context.user!.id && mentionsChef(message.text))
+      .slice(-5)) {
+      const job = await context.storage.get<ChefJob>(`chef:${message.id}`);
+      if (job && job.status !== "done")
+        await context.connection.send({
+          type: "chat.chef-status",
+          requestId: message.id,
+          status: "error",
+          message: "Une invitation au chef est restée sans réponse. Tu peux réessayer.",
+        });
+    }
   },
   async onMessage(context, event) {
     const state = connectionStateSchema.safeParse(context.connection.state);
@@ -101,20 +244,12 @@ export default defineRoom({
         return;
       }
       await context.connection.send({ type: "chat.message", message: outcome.message });
+      if (mentionsChef(outcome.message.text)) await summonChef(context, outcome.message);
       return;
     }
-    // Session revocation hooks close sockets immediately. Rechecking the small
-    // private room also prevents a stale socket receiving new messages if a
-    // prior disconnect action failed or its session expired during hibernation.
-    for (const connection of context.room.getConnections()) {
-      const connected = connectionStateSchema.safeParse(connection.state);
-      const current = connected.success
-        ? await liveSession(connected.data.sessionId, connected.data.userId)
-        : null;
-      if (!current || !isAllowedEmail(current.email, context.env))
-        connection.close(4001, "Session terminée");
-    }
+    await closeExpiredConnections(context);
     await context.room.broadcast({ type: "chat.message", message: outcome.message });
+    if (mentionsChef(outcome.message.text)) await summonChef(context, outcome.message);
   },
   actions: {
     revokeSession(context, sessionId: string, code: number) {
