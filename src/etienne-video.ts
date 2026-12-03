@@ -107,7 +107,6 @@ export function setupEtienneVideo(container: HTMLElement): () => void {
       <label class="etienne-video__loop"><input type="checkbox"> Encore en boucle</label>
     </div>
     <p class="etienne-video__status" role="status" aria-live="polite">La vidéo et le son attendent ton clic.</p>
-    <a class="etienne-video__source" href="${VIDEO_URL}" target="_blank" rel="noopener noreferrer">Voir la vidéo originale sur Facebook ↗</a>
   `;
   const play = section.querySelector<HTMLButtonElement>(".etienne-video__play")!;
   const pause = section.querySelector<HTMLButtonElement>(".etienne-video__pause")!;
@@ -115,7 +114,6 @@ export function setupEtienneVideo(container: HTMLElement): () => void {
   const status = section.querySelector<HTMLElement>(".etienne-video__status")!;
   const poster = section.querySelector<HTMLElement>(".etienne-video__poster")!;
   const mount = section.querySelector<HTMLElement>(".etienne-video__player")!;
-  const source = section.querySelector<HTMLAnchorElement>(".etienne-video__source")!;
   const posterUrl = container.dataset.poster;
   if (posterUrl) {
     const image = document.createElement("img");
@@ -147,9 +145,7 @@ export function setupEtienneVideo(container: HTMLElement): () => void {
     window.clearTimeout(playTimer);
     play.disabled = false;
     play.textContent = player ? "Réessayer la phrase" : "Réessayer le lecteur";
-    status.textContent =
-      "Le lecteur est bloqué ou indisponible. Tu peux ouvrir la vidéo originale sur Facebook.";
-    source.classList.add("etienne-video__source--fallback");
+    status.textContent = "Le lecteur est bloqué ou indisponible. Réessaie dans un instant.";
   }
 
   function stop() {
@@ -174,8 +170,7 @@ export function setupEtienneVideo(container: HTMLElement): () => void {
       // A browser may require a gesture inside the cross-origin player itself.
       playTimer = window.setTimeout(() => {
         if (!disposed && pendingPlay) {
-          status.textContent =
-            "Touche directement la vidéo pour lancer sa phrase avec le son. Sinon, ouvre le lien Facebook juste en dessous.";
+          status.textContent = "Touche directement la vidéo pour lancer sa phrase avec le son.";
         }
       }, 2_000);
     } catch {
@@ -204,7 +199,7 @@ export function setupEtienneVideo(container: HTMLElement): () => void {
       }
       pause.hidden = false;
       play.textContent = "Repartir la phrase";
-      status.textContent = "La vraie réplique du chef, dans sa vidéo originale.";
+      status.textContent = "";
     });
     subscribe("paused", () => {
       pause.hidden = true;
@@ -236,7 +231,6 @@ export function setupEtienneVideo(container: HTMLElement): () => void {
     loading = true;
     play.disabled = true;
     status.textContent = "Le chef entre en scène…";
-    source.classList.remove("etienne-video__source--fallback");
     try {
       sdk = await loadSdk();
       if (disposed) return;

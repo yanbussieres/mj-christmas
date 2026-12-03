@@ -145,17 +145,6 @@
   line-height: 1.45;
   margin: 0.6rem 0;
 }
-.etienne-video__source {
-  display: inline-block;
-  padding: 0.6rem 0.2rem;
-  color: #ffdf91;
-  font-size: 0.85rem;
-  text-underline-offset: 0.2em;
-}
-.etienne-video__source--fallback {
-  background: var(--chef-cream);
-  color: #163d32;
-  border-radius: 0.5rem;
-  padding-inline: 0.7rem;
-  font-weight: 800;
+.etienne-video__status:empty {
+  display: none;
 }

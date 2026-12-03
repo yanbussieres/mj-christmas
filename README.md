@@ -51,7 +51,7 @@ Et-IA-nne est un personnage IA fictif inspiré de contenus publics, jamais une r
 
 Les avatars cartoon disponibles utilisent deux poses générées par l’outil intégré imagegen, enregistrées dans `public/animations/etienne-bonjour.png` et `etienne-degustation.png` (versions WebP pour le site). Prompts : cartoon éditorial reconnaissable d’après une capture publique, casquette noire, t-shirt gris et tablier rayé, fond transparent; pose 1 sourire et pouce levé, pose 2 geste de dégustation et pain doré. La découpe `mj-flying.png` préserve MJ, ses vêtements, les ailes néon et l’auréole en retirant le fond. Animation HyperFrames/GSAP de 12 secondes, contrôlable et respectant la réduction du mouvement.
 
-La réplique vidéo vient du [pain doré public](https://www.facebook.com/reel/1665157101760038/), 56,4 secondes jusqu’à la fin : lecteur Facebook officiel chargé au clic, vraie voix originale. Elle reste distincte de la voix de synthèse du personnage. La lecture dépend des autorisations et disponibilités Facebook; un lien source demeure accessible.
+La réplique vidéo vient du [pain doré public](https://www.facebook.com/reel/1665157101760038/), 56,4 secondes jusqu’à la fin : lecteur Facebook officiel chargé au clic, vraie voix originale. Elle reste distincte de la voix de synthèse du personnage. La lecture dépend des autorisations et disponibilités Facebook. À la demande de Yan, la légende pendant la lecture et le lien externe sous le lecteur sont retirés.
 
 Le cadeau La Revanche reprend le [logo horizontal officiel](https://larevanche.ca/assets/themes/larevanche/img/la-revanche-blanc-horiz.svg), le jaune `#FFCD00`, le noir et le crème du [site du marchand](https://larevanche.ca/). Les modalités du certificat restent inchangées.
 
