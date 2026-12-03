@@ -27,13 +27,6 @@
   line-height: 1.15;
   margin: 0.45rem 0;
 }
-.camping-game-heading p:last-child {
-  max-width: 620px;
-  font-size: 0.95rem;
-  line-height: 1.6;
-  margin: 0.6rem 0;
-  color: #52694e;
-}
 .camping-game-birthday {
   flex-shrink: 0;
   display: flex;
@@ -54,24 +47,8 @@
   font-size: 1rem;
   line-height: 1;
 }
-.camping-game-hud {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.7rem;
-  font-size: 0.82rem;
-  margin-bottom: 0.6rem;
-}
-.camping-game-score {
-  font-size: 1.6rem;
-  color: #aa3f38;
-}
-.camping-game-best {
-  color: #6a755c;
-  font-size: 0.75rem;
-}
-.camping-game-progress {
+.camping-game-progress,
+.camping-game-miss-progress {
   display: block;
   appearance: none;
   width: 100%;
@@ -82,7 +59,8 @@
   margin-bottom: 0.8rem;
   background: #dedfc7;
 }
-.camping-game-progress::-webkit-progress-bar {
+.camping-game-progress::-webkit-progress-bar,
+.camping-game-miss-progress::-webkit-progress-bar {
   background: #dedfc7;
 }
 .camping-game-progress::-webkit-progress-value {
@@ -219,9 +197,6 @@
   .camping-game-birthday span {
     font-size: 0.75rem;
   }
-  .camping-game-heading p:last-child {
-    font-size: 0.83rem;
-  }
   .camping-game-stage {
     border-width: 3px;
     border-radius: 0.8rem;
@@ -241,12 +216,6 @@
     font-size: 1.5rem;
     width: 48px;
   }
-  .camping-game-hud {
-    font-size: 0.74rem;
-  }
-  .camping-game-best {
-    width: 100%;
-  }
   .camping-game-overlay {
     padding: 1rem;
   }
@@ -262,4 +231,88 @@
   color: #a42f29;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.camping-game-rules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 1.1rem 0;
+}
+.camping-game-rule {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 1rem;
+  row-gap: 0.6rem;
+  padding: 1rem 1.2rem;
+  border-radius: 1rem;
+  border: 2px solid #6c8b69;
+  background: #f5f6e8;
+}
+.camping-game-rule-fail {
+  border-color: #ac413b;
+  background: #fff0df;
+  color: #8f302b;
+}
+.camping-game-rule-icon {
+  font-size: 1.6rem;
+  white-space: nowrap;
+}
+.camping-game-rule-number {
+  display: inline-block;
+  font-size: 2.4rem;
+  line-height: 1.1;
+  margin-right: 0.5rem;
+}
+.camping-game-rule > div > span {
+  display: inline-block;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.camping-game-counter {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+}
+.camping-game-counter strong {
+  font-size: 1.15rem;
+}
+.camping-game-rule progress {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.camping-game-progress::-webkit-progress-value {
+  background: #487754;
+}
+.camping-game-progress::-moz-progress-bar {
+  background: #487754;
+}
+.camping-game-miss-progress::-webkit-progress-value {
+  background: #b3423c;
+}
+.camping-game-miss-progress::-moz-progress-bar {
+  background: #b3423c;
+}
+@media (max-width: 600px) {
+  .camping-game-rules {
+    gap: 0.65rem;
+  }
+  .camping-game-rule {
+    grid-template-columns: 1fr;
+    gap: 0.4rem;
+    padding: 0.75rem;
+  }
+  .camping-game-rule-icon {
+    font-size: 1.25rem;
+  }
+  .camping-game-rule-number {
+    display: block;
+    font-size: 2rem;
+  }
+  .camping-game-rule > div > span {
+    font-size: 0.75rem;
+  }
+  .camping-game-counter {
+    font-size: 0.7rem;
+  }
 }

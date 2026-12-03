@@ -6,13 +6,9 @@ const WIDTH = 960;
 const HEIGHT = 560;
 const GOAL = 27;
 const MAX_MISSED = 37;
-const BEST_KEY = "camping-mj-27-hard-best-seconds-v2";
-const clock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-
 /** A dependency-free birthday game. Session changes should call setActive(). */
 export function setupCampingGame(container: HTMLElement, options: { active?: boolean } = {}) {
-  container.innerHTML = `<div class="camping-game"><div class="camping-game-heading"><div><p class="camping-game-eyebrow">3 décembre · c’est ta fête!</p><h3>MJ s’envole vers ses 27 ans!</h3><p>Attrape <strong>27 bougies</strong> pour faire un vœu. Trois vagues : les bougies accélèrent après chaque série de 9. À la <strong>38e bougie échappée</strong>, la partie est terminée!</p></div><span class="camping-game-birthday" aria-hidden="true">27<span>ans!</span></span></div><div class="camping-game-hud"><span><strong class="camping-game-score">0</strong> / 27 bougies</span><span class="camping-game-misses">Échappées : <strong class="camping-game-missed">0</strong> / 37</span><span class="camping-game-wave">Vague 1 / 3</span><span>Temps <b class="camping-game-clock">0:00</b></span><span class="camping-game-best">Ton premier record t’attend.</span></div><progress class="camping-game-progress" max="27" value="0" aria-label="Bougies ramassées sur 27"></progress><div class="camping-game-stage"><canvas tabindex="0" width="960" height="560" aria-label="Déplace MJ avec les flèches gauche et droite, ou glisse ton doigt sur le jeu pour attraper les bougies."></canvas><div class="camping-game-overlay"><p class="camping-game-overlay-title">Un vœu à la fois.</p><p class="camping-game-overlay-copy">27 bougies. Un petit vol. Une grande fête.</p></div></div><div class="camping-game-controls"><div class="camping-game-main-controls"><button class="camping-game-start" type="button" disabled>Chargement du camping…</button><button class="camping-game-pause" type="button" disabled>Pause</button><button class="camping-game-replay" type="button" hidden>Recommencer</button></div><div class="camping-game-steering" aria-label="Déplacer MJ"><button class="camping-game-left" type="button" aria-label="Déplacer MJ vers la gauche" disabled>←</button><button class="camping-game-right" type="button" aria-label="Déplacer MJ vers la droite" disabled>→</button></div></div><p class="camping-game-help">Clavier : ← → · Écran tactile : glisse ton doigt ou tiens une flèche.</p><p class="camping-game-announcement" role="status" aria-live="polite">Le camping se prépare…</p><small class="camping-game-local">Record conservé sur cet appareil. La partie se met sur pause si tu quittes le jeu.</small></div>`;
+  container.innerHTML = `<div class="camping-game"><div class="camping-game-heading"><div><p class="camping-game-eyebrow">3 décembre · c’est ta fête!</p><h3>MJ s’envole vers ses 27 ans!</h3></div><span class="camping-game-birthday" aria-hidden="true">27<span>ans!</span></span></div><div class="camping-game-rules" aria-label="Les deux règles du jeu"><div class="camping-game-rule camping-game-rule-goal"><span class="camping-game-rule-icon" aria-hidden="true">🕯️ 🎂</span><div><strong class="camping-game-rule-number">27</strong><span>attrapées = gagné!</span></div><span class="camping-game-counter"><strong class="camping-game-score">0</strong> / 27 attrapées</span><progress class="camping-game-progress" max="27" value="0" aria-label="Bougies ramassées sur 27"></progress></div><div class="camping-game-rule camping-game-rule-fail"><span class="camping-game-rule-icon" aria-hidden="true">🕯️ ↓ ✕</span><div><strong class="camping-game-rule-number">38e</strong><span>échappée = partie terminée</span></div><span class="camping-game-counter camping-game-misses"><strong class="camping-game-missed">0</strong> / 38 échappées</span><progress class="camping-game-miss-progress" max="38" value="0" aria-label="Bougies échappées, défaite à 38"></progress></div></div><div class="camping-game-stage"><canvas tabindex="0" width="960" height="560" aria-label="Déplace MJ avec les flèches gauche et droite, ou glisse ton doigt sur le jeu pour attraper les bougies."></canvas><div class="camping-game-overlay"><p class="camping-game-overlay-title">Un vœu à la fois.</p><p class="camping-game-overlay-copy">27 bougies. Un petit vol. Une grande fête.</p></div></div><div class="camping-game-controls"><div class="camping-game-main-controls"><button class="camping-game-start" type="button" disabled>Chargement du camping…</button><button class="camping-game-pause" type="button" disabled>Pause</button><button class="camping-game-replay" type="button" hidden>Recommencer</button></div><div class="camping-game-steering" aria-label="Déplacer MJ"><button class="camping-game-left" type="button" aria-label="Déplacer MJ vers la gauche" disabled>←</button><button class="camping-game-right" type="button" aria-label="Déplacer MJ vers la droite" disabled>→</button></div></div><p class="camping-game-help">Clavier : ← → · Écran tactile : glisse ton doigt ou tiens une flèche.</p><p class="camping-game-announcement" role="status" aria-live="polite">Le camping se prépare…</p><small class="camping-game-local">La partie se met sur pause si tu quittes le jeu.</small></div>`;
   const find = <T extends HTMLElement>(selector: string) => {
     const element = container.querySelector<T>(selector);
     if (!element) throw new Error("Le jeu de fête n’a pas pu être préparé.");
@@ -26,12 +22,10 @@ export function setupCampingGame(container: HTMLElement, options: { active?: boo
   const left = find<HTMLButtonElement>(".camping-game-left");
   const right = find<HTMLButtonElement>(".camping-game-right");
   const score = find<HTMLElement>(".camping-game-score");
-  const waveLabel = find<HTMLElement>(".camping-game-wave");
   const missedLabel = find<HTMLElement>(".camping-game-missed");
   const missesLabel = find<HTMLElement>(".camping-game-misses");
-  const elapsedLabel = find<HTMLElement>(".camping-game-clock");
-  const bestLabel = find<HTMLElement>(".camping-game-best");
-  const progress = find<HTMLProgressElement>("progress");
+  const progress = find<HTMLProgressElement>(".camping-game-progress");
+  const missProgress = find<HTMLProgressElement>(".camping-game-miss-progress");
   const overlay = find<HTMLDivElement>(".camping-game-overlay");
   const title = find<HTMLElement>(".camping-game-overlay-title");
   const copy = find<HTMLElement>(".camping-game-overlay-copy");
@@ -49,30 +43,20 @@ export function setupCampingGame(container: HTMLElement, options: { active?: boo
   let candles: Candle[] = [];
   let collected = 0;
   let missed = 0;
-  let elapsed = 0;
   let spawnIn = 0.2;
   let lastFrame = 0;
   let frame = 0;
   let catchGlow = 0;
-  let best = 0;
   let pointer: number | undefined;
   const pressed = new Set<string>();
   const touchDirections = new Map<number, number>();
-  try {
-    const saved = Number(localStorage.getItem(BEST_KEY));
-    if (Number.isFinite(saved) && saved > 0) best = saved;
-  } catch {
-    /* Local storage is optional. */
-  }
 
   function update() {
     score.textContent = String(collected);
     missedLabel.textContent = String(missed);
-    waveLabel.textContent = `Vague ${Math.min(3, Math.floor(collected / 9) + 1)} / 3`;
     missesLabel.classList.toggle("camping-game-danger", missed >= 30);
     progress.value = collected;
-    elapsedLabel.textContent = clock(elapsed);
-    bestLabel.textContent = best ? `Record : ${clock(best)}` : "Ton premier record t’attend.";
+    missProgress.value = missed;
     start.disabled =
       !loaded || !active || phase === "playing" || phase === "won" || phase === "lost";
     start.textContent = !loaded
@@ -225,14 +209,6 @@ export function setupCampingGame(container: HTMLElement, options: { active?: boo
     candles = [];
     catchGlow = 0;
     stopFrame();
-    if (!best || elapsed < best) {
-      best = elapsed;
-      try {
-        localStorage.setItem(BEST_KEY, String(best));
-      } catch {
-        /* Local storage is optional. */
-      }
-    }
     update();
     draw();
     announcement.textContent = "27 ans! Bonne fête, MJ! 3 décembre. Tes 27 bougies sont allumées!";
@@ -251,7 +227,6 @@ export function setupCampingGame(container: HTMLElement, options: { active?: boo
     if (disposed || phase !== "playing") return;
     const dt = lastFrame ? Math.min((now - lastFrame) / 1000, 0.08) : 0;
     lastFrame = now;
-    elapsed += dt;
     const keyboard = Number(pressed.has("ArrowRight")) - Number(pressed.has("ArrowLeft"));
     const touch = [...touchDirections.values()].reduce((sum, value) => sum + value, 0);
     playerX = Math.max(
@@ -260,11 +235,10 @@ export function setupCampingGame(container: HTMLElement, options: { active?: boo
     );
     spawnIn -= dt;
     if (spawnIn <= 0) {
-      // Full-width drops and a capped ramp keep the challenge playable on touch screens.
-      const difficulty = Math.min(2, Math.floor(collected / 9)) / 2;
+      // One steady challenge: progress does not trigger waves or a speed ramp.
       const x = 80 + Math.random() * (WIDTH - 160);
-      candles.push({ x, y: -15, speed: 190 + difficulty * 100 + Math.random() * 35 });
-      spawnIn = 0.68 - difficulty * 0.18;
+      candles.push({ x, y: -15, speed: 240 + Math.random() * 35 });
+      spawnIn = 0.56;
     }
     const falling: Candle[] = [];
     for (const candle of candles) {
@@ -279,7 +253,7 @@ export function setupCampingGame(container: HTMLElement, options: { active?: boo
         }
       } else if (candle.y >= HEIGHT + 30) {
         missed++;
-        announcement.textContent = `${missed} bougie${missed > 1 ? "s" : ""} échappée${missed > 1 ? "s" : ""}. Maximum : 37!`;
+        announcement.textContent = `${missed} bougie${missed > 1 ? "s" : ""} échappée${missed > 1 ? "s" : ""}. La 38e termine la partie!`;
         if (missed > MAX_MISSED) {
           lose();
           return;
@@ -318,7 +292,6 @@ export function setupCampingGame(container: HTMLElement, options: { active?: boo
     phase = "ready";
     collected = 0;
     missed = 0;
-    elapsed = 0;
     playerX = WIDTH / 2;
     candles = [];
     spawnIn = 0.2;

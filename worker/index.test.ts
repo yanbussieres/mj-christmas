@@ -162,3 +162,65 @@ describe("boomer advice endpoint", () => {
     expect(response.status).toBe(503);
   });
 });
+
+const fatherVoice = vi.hoisted(() => vi.fn());
+vi.mock("../server/boomer-voice", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../server/boomer-voice")>()),
+  generateFatherVoice: fatherVoice,
+}));
+describe("father voice endpoint", () => {
+  const init = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "Ma grande, ferme la porte, on chauffe pas le quartier!" }),
+  };
+  it("requires an allowed account and validates text and origin", async () => {
+    auth.user = null;
+    expect((await app.request("/api/boomer-voice", init)).status).toBe(401);
+    auth.user = { id: "other", email: "other@example.com", name: "Other" };
+    expect((await app.request("/api/boomer-voice", init)).status).toBe(403);
+    auth.user = { id: "mj-account", email: "mariejade.b@hotmail.com", name: "MJ" };
+    expect(
+      (
+        await app.request("/api/boomer-voice", {
+          ...init,
+          body: JSON.stringify({ text: "x".repeat(401) }),
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request("https://camping.christmas/api/boomer-voice", {
+          ...init,
+          headers: { ...init.headers, Origin: "https://other.example" },
+        })
+      ).status,
+    ).toBe(403);
+    expect(fatherVoice).not.toHaveBeenCalled();
+  });
+  it("returns audio privately and limits new synthesis per person", async () => {
+    fatherVoice.mockResolvedValueOnce(Uint8Array.from([82, 73, 70, 70]));
+    const limit = vi
+      .fn()
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: false });
+    const bindings = { BOOMER_RATE_LIMITER: { limit } };
+    const response = await app.request("/api/boomer-voice", init, bindings);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("audio/wav");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(Uint8Array.from([82, 73, 70, 70]));
+    expect(limit).toHaveBeenCalledWith({ key: "boomer-voice:mj-account" });
+    expect((await app.request("/api/boomer-voice", init, bindings)).status).toBe(429);
+  });
+  it("returns a recoverable error if synthesis fails", async () => {
+    fatherVoice.mockRejectedValueOnce(new Error("provider unavailable"));
+    const response = await app.request("/api/boomer-voice", init, {
+      BOOMER_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "La voix prend une petite pause. Touche Réécouter pour réessayer.",
+    });
+  });
+});

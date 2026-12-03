@@ -12,6 +12,7 @@ import { bodyLimit } from "hono/body-limit";
 import { getSudoku } from "sudoku-gen";
 import { z } from "zod";
 import { adviceRequest, generateBoomerAdvice } from "../server/boomer-advice";
+import { voiceRequest, generateFatherVoice } from "../server/boomer-voice";
 import { generateSudoku } from "../server/sudoku-generation";
 
 export type AppBindings = CloudBindings;
@@ -94,6 +95,7 @@ export function restaurantEmail(data: z.infer<typeof restaurantSchema>) {
 }
 
 const app = new Hono<{ Bindings: AppBindings }>();
+
 app.use("/api/*", async (context, next) => {
   const user = getUser();
   if (!user)
@@ -138,6 +140,27 @@ app.post("/api/boomer-advice", async (context) => {
     return context.json({ text });
   } catch {
     return context.json({ error: "Mon conseil est resté pris dans le cabanon. Réessaie!" }, 503);
+  }
+});
+
+app.post("/api/boomer-voice", async (context) => {
+  const parsed = voiceRequest.safeParse(await context.req.json().catch(() => null));
+  if (!parsed.success) return context.json({ error: "La réplique est invalide." }, 400);
+  const rate = await (context.env.BOOMER_RATE_LIMITER as RateLimit).limit({
+    key: `boomer-voice:${getUser()!.id}`,
+  });
+  if (!rate.success)
+    return context.json({ error: "Laisse-moi reprendre mon souffle une minute!" }, 429);
+  try {
+    const wav = await generateFatherVoice(parsed.data.text);
+    return new Response(Uint8Array.from(wav), {
+      headers: { "Content-Type": "audio/wav", "Cache-Control": "no-store" },
+    });
+  } catch {
+    return context.json(
+      { error: "La voix prend une petite pause. Touche Réécouter pour réessayer." },
+      503,
+    );
   }
 });
 
