@@ -164,7 +164,7 @@ app.post("/api/restaurant-request", async (context) => {
     );
   }
   const rate = await (context.env.RATE_LIMITER as RateLimit).limit({
-    key: `restaurant:${context.req.header("CF-Connecting-IP") ?? "local"}`,
+    key: `restaurant:${getUser()!.id}`,
   });
   if (!rate.success)
     return context.json(

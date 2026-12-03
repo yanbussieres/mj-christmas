@@ -14,6 +14,9 @@ export default defineConfig({
     account_id: "8081f321e6bd77a3072e9e85069c1aaa",
     send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: ["cadeaux@camping.christmas"] }],
     vars: { __VOID_EMAIL_FROM: "Noël du campeur <cadeaux@camping.christmas>" },
+    ratelimits: [
+      { name: "RATE_LIMITER", namespace_id: "2026120348", simple: { limit: 5, period: 60 } },
+    ],
     routes: [
       { pattern: "camping.christmas", custom_domain: true },
       { pattern: "www.camping.christmas", custom_domain: true },
