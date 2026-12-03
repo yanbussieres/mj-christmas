@@ -6,6 +6,7 @@ export function setupMontageVoice(film: HyperframesPlayer, root: HTMLElement) {
   const enabled = root.querySelector<HTMLInputElement>("input")!;
   const status = root.querySelector<HTMLElement>("[role=status]")!;
   let request = 0;
+  let ready = false;
   const time = () => film.currentTime / film.playbackRate;
   const seek = (seconds = time()) => {
     if (Number.isFinite(audio.duration)) audio.currentTime = Math.min(seconds, audio.duration);
@@ -16,6 +17,10 @@ export function setupMontageVoice(film: HyperframesPlayer, root: HTMLElement) {
   };
   const play = () => {
     const version = ++request;
+    if (!ready) {
+      if (enabled.checked) status.textContent = "Préparation de la voix…";
+      return;
+    }
     seek();
     if (!enabled.checked || document.hidden || time() >= audio.duration) return;
     audio.playbackRate = 1;
@@ -50,5 +55,31 @@ export function setupMontageVoice(film: HyperframesPlayer, root: HTMLElement) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
   });
+  // Cloudflare serves this small asset without byte ranges. A local Blob gives
+  // HTMLAudioElement a fully seekable source without implementing a media server.
+  const source = audio.src;
+  audio.removeAttribute("src");
+  audio.load();
+  void fetch(source)
+    .then((response) => {
+      if (!response.ok) throw new Error("Audio unavailable");
+      return response.blob();
+    })
+    .then((blob) => {
+      audio.src = URL.createObjectURL(blob);
+      audio.addEventListener(
+        "loadedmetadata",
+        () => {
+          ready = true;
+          status.textContent = "";
+          if (!film.paused) play();
+        },
+        { once: true },
+      );
+      audio.load();
+    })
+    .catch(() => {
+      status.textContent = "Le son n’a pas pu charger. Actualise la page pour réessayer.";
+    });
   return { play, pause, seek };
 }
