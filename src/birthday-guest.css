@@ -1,0 +1,44 @@
+#birthday-guest {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 24px;
+  text-align: left;
+}
+.birthday-guest-button {
+  flex: 0 0 120px;
+  padding: 7px;
+  border: 2px solid var(--gold);
+  border-radius: 22px;
+  background: var(--cream, #faf6e9);
+  color: var(--green, #173e32);
+  transform: rotate(-4deg);
+}
+.birthday-guest-button img {
+  display: block;
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 15px;
+}
+.birthday-guest-button span {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.8rem;
+}
+.birthday-guest-bubble {
+  padding: 12px 16px;
+  border-radius: 20px 20px 20px 0;
+  background: #fff0bf;
+  color: #173e32;
+  font-size: 1.1rem;
+  margin: 0 0 6px;
+}
+.birthday-guest-speaking .birthday-guest-button {
+  animation: birthday-guest-cheer 0.35s ease-in-out infinite alternate;
+}
+@keyframes birthday-guest-cheer {
+  to {
+    transform: rotate(4deg) translateY(-5px);
+  }
+}

@@ -9,6 +9,7 @@ import { setupChat } from "./chat";
 import { setupCheckers } from "./checkers";
 import { setupMontageVoice } from "./montage-voice";
 import { setupCampingGame } from "./camping-game";
+import { setupBirthdayGuest } from "./birthday-guest";
 
 const bookingUrl = "https://booking.libroreserve.com/3ac4e26121c2ae/QC017480123999/seat";
 
@@ -76,14 +77,14 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
   <div class="garland" aria-hidden="true">${lights}</div>
   <header class="site-header wrap">
     <a class="brand" href="#" aria-label="Le camping à MJ, accueil"><span class="brand-tree">♠</span><span>LE CAMPING À MJ<small>ÉDITION TRÈS, TRÈS FESTIVE</small></span></a>
-    <nav aria-label="Navigation principale"><a href="#souvenirs">Les souvenirs</a><a href="#cadeaux">Les cadeaux</a><a href="#jeux">Les jeux</a><a href="#jasette">La jasette</a></nav>
+    <nav aria-label="Navigation principale"><a href="#montage">Les souvenirs</a><a href="#cadeaux">Les cadeaux</a><a href="#jeux">Les jeux</a><a href="#jasette">La jasette</a></nav>
     <button id="account-button" class="text-button">Se connecter</button>
     <details class="header-radio radio-player"><summary>♫ Radio du camping</summary><div class="header-radio-panel"><iframe class="spotify" title="Noël, Noël, Noël" data-src="https://open.spotify.com/embed/playlist/37i9dQZF1DWTEyr4JYwSa7?utm_source=generator&theme=0&locale=fr-CA" height="152" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><a href="https://open.spotify.com/playlist/37i9dQZF1DWTEyr4JYwSa7" target="_blank" rel="noopener noreferrer">Ouvrir dans Spotify ↗</a></div></details>
   </header>
   <main id="contenu">
     <section class="hero wrap" aria-labelledby="hero-title">
       <div class="hero-copy"><p class="eyebrow">POUR TOI, MJ ${star} NOËL 2026</p><h1 id="hero-title">Joyeux Noël<br />du <em>campeur!</em></h1>
-      <p class="birthday-note">… et joyeux anniv, MJ! <span aria-hidden="true">✶</span></p>
+      <p class="birthday-note">… et joyeux anniv, MJ! <span aria-hidden="true">✶</span></p><div id="birthday-guest"></div>
       <p class="hero-description">On sort les guirlandes, les beaux souvenirs et les cadeaux. Le camping est ouvert. Le party, lui, ne fait que commencer.</p>
       <div class="hero-actions"><a class="button red" href="#cadeaux">Déballer mes cadeaux</a><button class="text-button" id="launch-film"><span aria-hidden="true">▶</span> Faire jouer la magie</button></div>
       <p class="handwritten">Un peu de Noël. Beaucoup de nous.</p></div>
@@ -94,13 +95,6 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
       <div class="film-shell"><hyperframes-player id="christmas-film" playback-rate="2" src="/montage/index.html" width="1920" height="1080" disable-click-to-play assets-loading-ui="none" aria-label="Montage animé de Noël du campeur"></hyperframes-player><p id="film-status" role="status">Préparation du montage…</p></div>
       <div class="film-controls"><button id="film-play" class="button cream" disabled>Faire jouer le montage</button><button id="film-restart" class="text-button light" disabled>Recommencer</button><label class="scrub-label" for="film-progress">Le montage<input id="film-progress" type="range" min="0" max="21" step="0.1" value="0" disabled /></label><output id="film-time" for="film-progress">0:00 / 0:21</output></div><div id="film-voice" class="film-voice"><label><input type="checkbox" checked /> Voix d’Étienne</label><audio src="/audio/etienne-original-montage.mp3" preload="metadata"></audio><span role="status"></span></div>
     </div></section>
-    <section id="souvenirs" class="memories-section wrap section-pad" aria-labelledby="memories-heading"><div class="section-heading"><div><p class="eyebrow">L’ALBUM DU CAMPING</p><h2 id="memories-heading">Notre petit <em>best of.</em></h2></div><p>Des moments ordinaires.<br />Des souvenirs pas ordinaires.</p></div><div class="photo-grid">${[
-      2, 7, 8,
-    ]
-      .map((i) => photoButton(i))
-      .join("")}</div>
-      <p class="small-note cameo-note">Étienne s’invite dans nos photomontages.</p>
-    </section>
     <section class="flight-section section-pad" aria-label="Le jeu des 27 ans de MJ"><div class="wrap"><div id="camping-game"></div></div></section>
     <section id="cadeaux" class="gifts-section section-pad" aria-labelledby="gifts-heading"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">SOUS LE SAPIN DU CAMPEUR</p><h2 id="gifts-heading">Deux cadeaux.<br /><em>Du temps pour toi.</em></h2></div><span class="gift-doodle" aria-hidden="true">🎁</span></div>
       <article class="gift restaurant"><div class="gift-art saison-art"><div id="etienne-video" data-poster="/animations/etienne-degustation.webp"></div></div><div class="gift-copy"><p class="eyebrow">PREMIER CADEAU</p><h3>Je t’invite<br />chez <em>Saison.</em></h3><p>Un bon repas, du temps pour jaser et le plaisir de se retrouver. Choisis la date qui te fait plaisir. Yan recevra ta demande et s’occupera de la réservation et du paiement.</p><p class="location">1380, chemin Sainte-Foy, Québec</p><form class="restaurant-form" id="restaurant-form">
@@ -118,6 +112,8 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
   </main>
   <dialog id="photo-dialog" aria-label="Album photo"><button id="photo-close" class="dialog-close" aria-label="Fermer la photo">✕</button><figure><div class="photo-stage"><img id="photo-large" alt="" /><div id="photo-bike" hidden>${bikeScene}</div><img id="photo-etienne" src="/animations/etienne-photo.webp" alt="Photomontage avec Étienne" hidden /><div class="romance-decor" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<span style="--heart-x:${i % 2 ? 85 + (i % 9) : 3 + (i % 9)}%;--heart-y:${8 + ((i * 19) % 78)}%;--heart-delay:${-i * 0.6}s">${["♥", "💕", "✧", "💘"][i % 4]}</span>`).join("")}<b class="romance-label">Baby Boy, grand romantique ♥</b></div></div><figcaption id="photo-caption"></figcaption><button type="button" id="bike-motion" class="text-button" hidden>Mettre le vélo sur pause</button><button type="button" id="romance-motion" class="text-button" hidden aria-pressed="false">Mettre les cœurs sur pause</button></figure><div class="photo-controls"><button id="photo-prev">Photo précédente</button><span id="photo-count"></span><button id="photo-next">Photo suivante</button></div></dialog>
 `;
+
+setupBirthdayGuest(document.querySelector<HTMLElement>("#birthday-guest")!);
 
 document.querySelectorAll<HTMLDetailsElement>(".radio-player").forEach((details) => {
   details.addEventListener("toggle", () => {

@@ -76,3 +76,5 @@ Sources de la piste `public/audio/etienne-original-montage.mp3` (12,66 s, phrase
 - [Tatin de betteraves](https://www.facebook.com/reel/2087050375269014/), 7,15–9,31 s : taille des betteraves.
 - [Sauce bordelaise](https://www.facebook.com/reel/1461535352224531/), 44,98–46,53 s : la « demi-heure ».
 - [Pain doré](https://www.facebook.com/reel/1665157101760038/), 56,4 s à la fin : appréciation finale. Le juron original est conservé.
+
+Décision suivante de Yan (après `25150ab`) : retrait de toute la section « L’album du camping / Notre petit best of ». Le lien « Les souvenirs » mène au montage; les photos restent accessibles depuis le collage d’accueil et la navigation de l’album. Le portrait fourni par Yan rejoint l’accueil connecté : un clic affiche « Bonne fête Marie! » et joue le fichier `bonne-fete-marie.mp3`, synthétisé avec la voix système Eddy fr-CA (pas la voix réelle de la personne). Le portrait rebondit pendant la lecture et le bouton permet de réécouter.
