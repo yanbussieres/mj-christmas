@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "source": {
+    "name": "mj-christmas",
+    "account_id": "8081f321e6bd77a3072e9e85069c1aaa",
+    "send_email": [
+      {
+        "name": "SEND_EMAIL",
+        "allowed_sender_addresses": ["cadeaux@camping.christmas"]
+      }
+    ],
+    "vars": {
+      "__VOID_EMAIL_FROM": "Noël du campeur <cadeaux@camping.christmas>"
+    },
+    "routes": [
+      {
+        "pattern": "camping.christmas",
+        "custom_domain": true
+      },
+      {
+        "pattern": "www.camping.christmas",
+        "custom_domain": true
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "mj-christmas",
+        "database_id": "a5f159e9-18e4-428c-8afe-36a120e62a0f"
+      }
+    ]
+  },
+  "resolved": {
+    "name": "mj-christmas",
+    "account_id": "8081f321e6bd77a3072e9e85069c1aaa",
+    "send_email": [
+      {
+        "name": "SEND_EMAIL",
+        "allowed_sender_addresses": ["cadeaux@camping.christmas"]
+      }
+    ],
+    "vars": {
+      "__VOID_EMAIL_FROM": "Noël du campeur <cadeaux@camping.christmas>"
+    },
+    "routes": [
+      {
+        "pattern": "camping.christmas",
+        "custom_domain": true
+      },
+      {
+        "pattern": "www.camping.christmas",
+        "custom_domain": true
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "mj-christmas",
+        "database_id": "a5f159e9-18e4-428c-8afe-36a120e62a0f"
+      }
+    ],
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "MjPrivateChatWs",
+          "class_name": "MjPrivateChatWs"
+        },
+        {
+          "name": "MjYanCheckersWs",
+          "class_name": "MjYanCheckersWs"
+        }
+      ]
+    },
+    "migrations": [
+      {
+        "tag": "void-ws-v1",
+        "new_sqlite_classes": ["MjPrivateChatWs"]
+      },
+      {
+        "tag": "void-ws-v1-2",
+        "new_sqlite_classes": ["MjYanCheckersWs"]
+      }
+    ]
+  },
+  "text": "{\n  \"name\": \"mj-christmas\",\n  \"account_id\": \"8081f321e6bd77a3072e9e85069c1aaa\",\n  \"send_email\": [\n    {\n      \"name\": \"SEND_EMAIL\",\n      \"allowed_sender_addresses\": [\n        \"cadeaux@camping.christmas\"\n      ]\n    }\n  ],\n  \"vars\": {\n    \"__VOID_EMAIL_FROM\": \"Noël du campeur <cadeaux@camping.christmas>\"\n  },\n  \"routes\": [\n    {\n      \"pattern\": \"camping.christmas\",\n      \"custom_domain\": true\n    },\n    {\n      \"pattern\": \"www.camping.christmas\",\n      \"custom_domain\": true\n    }\n  ],\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"mj-christmas\",\n      \"database_id\": \"a5f159e9-18e4-428c-8afe-36a120e62a0f\"\n    }\n  ],\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"MjPrivateChatWs\",\n        \"class_name\": \"MjPrivateChatWs\"\n      },\n      {\n        \"name\": \"MjYanCheckersWs\",\n        \"class_name\": \"MjYanCheckersWs\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-ws-v1\",\n      \"new_sqlite_classes\": [\n        \"MjPrivateChatWs\"\n      ]\n    },\n    {\n      \"tag\": \"void-ws-v1-2\",\n      \"new_sqlite_classes\": [\n        \"MjYanCheckersWs\"\n      ]\n    }\n  ]\n}\n"
+}

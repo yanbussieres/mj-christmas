@@ -1,6 +1,17 @@
 import { defineConfig } from "vite-plus";
+import { voidPlugin } from "void";
 
 export default defineConfig({
+  plugins: [voidPlugin()],
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          input: { main: "index.html", montage: "montage/index.html" },
+        },
+      },
+    },
+  },
   staged: {
     "*": "vp check --fix",
   },

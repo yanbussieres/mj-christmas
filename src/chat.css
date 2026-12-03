@@ -1,0 +1,122 @@
+.chat-section {
+  background: #eee8d8;
+}
+.chat-layout {
+  display: grid;
+  grid-template-columns: 0.7fr 1.3fr;
+  gap: 4rem;
+  align-items: center;
+}
+.chat-card {
+  background: #fffdf5;
+  border: 1px solid #d1c8b5;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 14px 30px #173d2c0c;
+}
+.chat-heading {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 1.4rem 1.6rem;
+  border-bottom: 1px solid #ddd4c4;
+}
+.chat-heading > span {
+  font-size: 2rem;
+  color: #bc3634;
+}
+.chat-heading h3 {
+  margin: 0;
+}
+.chat-connection {
+  font-size: 0.8rem;
+  margin: 0.25rem 0 0;
+}
+.chat-messages {
+  height: 330px;
+  overflow-y: auto;
+  list-style: none;
+  padding: 1.2rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.chat-messages:empty:before {
+  content: "Votre conversation commence ici. Un petit allô?";
+  margin: auto;
+  color: #6e7468;
+  text-align: center;
+}
+.chat-messages li {
+  max-width: 85%;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  background: #efeada;
+  align-self: flex-start;
+  overflow-wrap: anywhere;
+}
+.chat-messages .chat-mine {
+  align-self: flex-end;
+  background: #dfeadc;
+}
+.chat-messages strong {
+  font-size: 0.78rem;
+}
+.chat-messages p {
+  white-space: pre-wrap;
+  margin: 0.35rem 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.chat-messages time {
+  font-size: 0.65rem;
+  color: #596356;
+}
+.chat-form {
+  padding: 1.3rem;
+  border-top: 1px solid #ddd4c4;
+}
+.chat-form label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin-bottom: 0.6rem;
+}
+.chat-form textarea {
+  width: 100%;
+  font: inherit;
+  padding: 0.8rem;
+  border: 1px solid #c4cabb;
+  border-radius: 12px;
+  resize: vertical;
+  min-height: 80px;
+}
+.chat-form > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.7rem;
+}
+.chat-form small {
+  font-size: 0.7rem;
+  color: #65705f;
+}
+.chat-feedback {
+  font-size: 0.8rem;
+  min-height: 1.2em;
+  margin: 0.6rem 0 0;
+}
+@media (max-width: 760px) {
+  .chat-layout {
+    grid-template-columns: 1fr;
+    gap: 1.6rem;
+  }
+  .chat-form > div {
+    align-items: flex-start;
+  }
+  .chat-messages {
+    height: 300px;
+  }
+}

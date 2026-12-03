@@ -1,0 +1,387 @@
+:root {
+  color-scheme: light;
+  font-family: "Trebuchet MS", Arial, sans-serif;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+body {
+  background: #153d31;
+}
+#camping-film {
+  width: 1920px;
+  height: 1080px;
+  position: relative;
+  overflow: hidden;
+  color: #fff8e9;
+}
+.scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  overflow: hidden;
+}
+.scene::before {
+  content: "";
+  position: absolute;
+  inset: 25px;
+  border: 2px solid #f4e9c83b;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.scene::after {
+  content: "✳";
+  position: absolute;
+  right: 80px;
+  bottom: 36px;
+  font-size: 180px;
+  line-height: 1;
+  color: #e7b85b;
+  opacity: 0.5;
+}
+.scene-inner {
+  width: 100%;
+  height: 100%;
+  padding: 105px 145px 95px;
+  position: relative;
+  text-align: center;
+}
+h1,
+h2,
+p,
+figure {
+  margin: 0;
+}
+h1,
+h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -8px;
+  line-height: 0.96;
+}
+h1 {
+  font-size: 198px;
+}
+h2 {
+  font-size: 158px;
+}
+em {
+  font-weight: 500;
+  color: #e5bb6c;
+  display: inline-block;
+}
+.eyebrow {
+  text-transform: uppercase;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 5px;
+  margin-bottom: 38px;
+}
+.subline {
+  font-size: 35px;
+  line-height: 1.4;
+  margin-top: 40px;
+}
+.fineprint {
+  font-size: 24px;
+  margin-top: 16px;
+}
+.film-symbol {
+  display: block;
+  font-size: 122px;
+  line-height: 1.25;
+  margin-bottom: 22px;
+}
+.intro {
+  background: radial-gradient(ellipse at 48% 65%, #245f48 0%, #153d31 65%);
+}
+.intro .scene-inner {
+  padding-top: 113px;
+}
+.intro::after {
+  content: "✧";
+  right: 108px;
+  bottom: 238px;
+  font-size: 280px;
+}
+.intro .subline {
+  margin-top: 35px;
+}
+.intro .eyebrow {
+  margin-bottom: 15px;
+}
+.memories {
+  background: #f6eddb;
+  color: #153d31;
+}
+.memories .scene-inner {
+  padding-top: 100px;
+}
+.memories h2 {
+  font-size: 115px;
+  text-align: left;
+  letter-spacing: -5px;
+}
+.memories em {
+  color: #bd3537;
+}
+.memories::before {
+  border-color: #153d3138;
+}
+.film-photo {
+  position: absolute;
+  background: #fffaf0;
+  padding: 18px 18px 64px;
+  box-shadow: 0 20px 42px #10261d4a;
+  overflow: hidden;
+}
+.film-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: center;
+}
+.film-photo figcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  color: #254636;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 26px;
+  z-index: 2;
+}
+.photo-a {
+  width: 670px;
+  height: 520px;
+  top: 350px;
+  left: 158px;
+  z-index: 2;
+}
+.photo-b {
+  width: 550px;
+  height: 450px;
+  top: 250px;
+  right: 170px;
+  z-index: 3;
+}
+.photo-c {
+  width: 345px;
+  height: 455px;
+  top: 500px;
+  left: 770px;
+  z-index: 4;
+}
+.photo-d {
+  width: 330px;
+  height: 430px;
+  top: 570px;
+  right: 155px;
+  z-index: 5;
+}
+.photo-c figcaption,
+.photo-d figcaption {
+  font-size: 22px;
+}
+.trio {
+  background: #b72f35;
+}
+.trio .scene-inner {
+  padding-top: 94px;
+}
+.trio .eyebrow {
+  margin-bottom: 13px;
+}
+.trio h2 {
+  font-size: 118px;
+  letter-spacing: -5px;
+}
+.guest {
+  top: 315px;
+  width: 410px;
+  height: 615px;
+  padding: 16px 16px 64px;
+}
+.guest-a {
+  left: 205px;
+  z-index: 2;
+}
+.guest-b {
+  left: 755px;
+  top: 295px;
+  z-index: 4;
+  border: 5px solid #e7b85b;
+  height: 650px;
+}
+.guest-c {
+  right: 205px;
+  z-index: 3;
+}
+.guest-b img {
+  object-position: center 24%;
+}
+.guest-b figcaption {
+  font-size: 36px;
+  color: #b72f35;
+  font-weight: 700;
+}
+.gift-one {
+  background: #173b32;
+}
+.gift-one .scene-inner {
+  padding-top: 118px;
+}
+.gift-one .film-symbol {
+  font-size: 110px;
+  margin-bottom: 27px;
+}
+.gift-one h2 {
+  font-size: 183px;
+}
+.gift-one::after {
+  content: "✴";
+  left: 85px;
+  right: auto;
+  bottom: 104px;
+  font-size: 240px;
+}
+.gift-two {
+  background: #f5e5bd;
+  color: #ad2731;
+}
+.gift-two .scene-inner {
+  padding-top: 105px;
+}
+.gift-two .film-symbol {
+  position: absolute;
+  top: 370px;
+  left: 190px;
+  font-size: 205px;
+}
+.gift-two h2 {
+  font-size: 146px;
+}
+.gift-two em {
+  color: #173d31;
+}
+.gift-two .eyebrow {
+  margin-bottom: 44px;
+}
+.gift-value {
+  font-family: Georgia, serif;
+  font-size: 265px;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -16px;
+}
+.gift-two .subline {
+  margin-top: 5px;
+  color: #173d31;
+}
+.gift-two .fineprint {
+  color: #173d31;
+}
+.gift-two::before {
+  border-color: #173d3155;
+}
+.birthday {
+  background: #ad2731;
+}
+.birthday .scene-inner {
+  padding-top: 100px;
+}
+.birthday .eyebrow {
+  margin-bottom: 8px;
+}
+.birthday h2 {
+  font-size: 175px;
+}
+.birthday .film-symbol {
+  font-size: 125px;
+  margin-bottom: 5px;
+}
+.birthday .subline {
+  margin-top: 25px;
+}
+.birthday::after {
+  content: "✹";
+  right: 100px;
+  bottom: 170px;
+  font-size: 300px;
+}
+#film-lights {
+  position: absolute;
+  top: -9px;
+  left: -20px;
+  right: -20px;
+  height: 90px;
+  display: flex;
+  justify-content: space-around;
+  border-top: 10px solid #0c291d;
+  z-index: 20;
+  pointer-events: none;
+}
+.film-bulb {
+  display: block;
+  height: 47px;
+  width: 26px;
+  margin-top: 12px;
+  border-radius: 30% 30% 50% 50%;
+  background: #e5bb6c;
+  box-shadow: 0 0 40px #e5bb6c88;
+  position: relative;
+}
+.film-bulb::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 17px;
+  background: #17362c;
+  top: -12px;
+  left: 5px;
+}
+.bulb-1 {
+  background: #ec706d;
+  box-shadow: 0 0 40px #ec706d88;
+}
+.bulb-2 {
+  background: #8ac4a5;
+  box-shadow: 0 0 40px #8ac4a588;
+}
+.bulb-3 {
+  background: #fff9e5;
+  box-shadow: 0 0 40px #fff9e588;
+}
+#confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  overflow: hidden;
+}
+.film-confetti {
+  position: absolute;
+  top: 0;
+  line-height: 1;
+  color: #fff9e5;
+  opacity: 0.75;
+}
+.confetti-1 {
+  color: #e5bb6c;
+}
+.confetti-2 {
+  color: #ef7b77;
+}
+.confetti-3 {
+  color: #a5cead;
+}
