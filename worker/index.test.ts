@@ -119,3 +119,46 @@ describe("account access", () => {
     expect((await app.request("https://camping.christmas/api/sudoku/easy")).status).toBe(403);
   });
 });
+
+const boomer = vi.hoisted(() => vi.fn());
+vi.mock("../server/boomer-advice", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../server/boomer-advice")>()),
+  generateBoomerAdvice: boomer,
+}));
+describe("boomer advice endpoint", () => {
+  const init = {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ previous: [], turn: 0 }),
+  };
+  it("requires login and validates input before calling AI", async () => {
+    auth.user = null;
+    expect((await app.request("/api/boomer-advice", init)).status).toBe(401);
+    auth.user = { id: "mj-account", email: "mariejade.b@hotmail.com", name: "MJ" };
+    expect((await app.request("/api/boomer-advice", { ...init, body: '{"turn":-1}' })).status).toBe(
+      400,
+    );
+  });
+  it("returns advice and applies a dedicated per-person rate limit", async () => {
+    const limit = vi
+      .fn()
+      .mockResolvedValueOnce({ success: true })
+      .mockResolvedValueOnce({ success: false });
+    boomer.mockResolvedValueOnce("Ben là, le thermostat c’est pas un accélérateur!");
+    const bindings = { BOOMER_RATE_LIMITER: { limit } };
+    const result = await app.request("/api/boomer-advice", init, bindings);
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual({
+      text: "Ben là, le thermostat c’est pas un accélérateur!",
+    });
+    expect(limit).toHaveBeenCalledWith({ key: "boomer:mj-account" });
+    expect((await app.request("/api/boomer-advice", init, bindings)).status).toBe(429);
+  });
+  it("reports a provider failure without inventing advice", async () => {
+    boomer.mockRejectedValueOnce(new Error("unavailable"));
+    const response = await app.request("/api/boomer-advice", init, {
+      BOOMER_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    });
+    expect(response.status).toBe(503);
+  });
+});

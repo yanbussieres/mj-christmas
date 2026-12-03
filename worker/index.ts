@@ -11,6 +11,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getSudoku } from "sudoku-gen";
 import { z } from "zod";
+import { adviceRequest, generateBoomerAdvice } from "../server/boomer-advice";
 import { generateSudoku } from "../server/sudoku-generation";
 
 export type AppBindings = CloudBindings;
@@ -123,6 +124,22 @@ app.use(
 );
 
 app.get("/api/health", (context) => context.json({ ok: true }));
+
+app.post("/api/boomer-advice", async (context) => {
+  const parsed = adviceRequest.safeParse(await context.req.json().catch(() => null));
+  if (!parsed.success) return context.json({ error: "La demande est invalide." }, 400);
+  const rate = await (context.env.BOOMER_RATE_LIMITER as RateLimit).limit({
+    key: `boomer:${getUser()!.id}`,
+  });
+  if (!rate.success)
+    return context.json({ error: "Laisse-moi reprendre mon souffle une minute, ma grande!" }, 429);
+  try {
+    const text = await generateBoomerAdvice(parsed.data.previous, parsed.data.turn);
+    return context.json({ text });
+  } catch {
+    return context.json({ error: "Mon conseil est resté pris dans le cabanon. Réessaie!" }, 503);
+  }
+});
 
 app.post("/api/restaurant-request", async (context) => {
   const parsed = restaurantSchema.safeParse(await context.req.json().catch(() => null));

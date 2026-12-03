@@ -34,11 +34,44 @@
   font-size: 1.1rem;
   margin: 0 0 6px;
 }
-.birthday-guest-speaking .birthday-guest-button {
+.birthday-guest-speaking .birthday-guest-button img {
   animation: birthday-guest-cheer 0.35s ease-in-out infinite alternate;
 }
 @keyframes birthday-guest-cheer {
   to {
     transform: rotate(4deg) translateY(-5px);
+  }
+}
+.birthday-guest-copy {
+  min-width: 0;
+  flex: 1;
+}
+.birthday-guest-copy small {
+  display: block;
+}
+.birthday-guest-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 8px;
+}
+.birthday-guest-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+@media (max-width: 600px) {
+  #birthday-guest {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .birthday-guest-button {
+    flex-basis: 94px;
+  }
+  .birthday-guest-button img {
+    height: 100px;
+  }
+  .birthday-guest-bubble {
+    padding: 10px;
+    font-size: 0.95rem;
   }
 }

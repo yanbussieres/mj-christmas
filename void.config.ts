@@ -16,6 +16,11 @@ export default defineConfig({
     send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: ["cadeaux@camping.christmas"] }],
     vars: { __VOID_EMAIL_FROM: "Noël du campeur <cadeaux@camping.christmas>" },
     ratelimits: [
+      {
+        name: "BOOMER_RATE_LIMITER",
+        namespace_id: "2026120303",
+        simple: { limit: 10, period: 60 },
+      },
       { name: "SUDOKU_AI_LIMITER", namespace_id: "2026120301", simple: { limit: 2, period: 60 } },
       { name: "CHEF_RATE_LIMITER", namespace_id: "2026120302", simple: { limit: 2, period: 60 } },
       { name: "RATE_LIMITER", namespace_id: "2026120348", simple: { limit: 5, period: 60 } },

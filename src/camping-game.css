@@ -254,3 +254,12 @@
     font-size: 0.8rem;
   }
 }
+
+.camping-game-misses {
+  font-weight: 700;
+}
+.camping-game-danger {
+  color: #a42f29;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

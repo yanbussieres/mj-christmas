@@ -1924,3 +1924,12 @@ hyperframes-player {
     visibility: hidden;
   }
 }
+.header-radio-panel audio {
+  display: block;
+  width: 100%;
+  margin-block: 12px;
+}
+.header-radio-panel p {
+  font-size: 0.8rem;
+  margin-block: 8px;
+}
