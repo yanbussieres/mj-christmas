@@ -11,6 +11,7 @@ export default defineConfig({
     compatibility_flags: ["nodejs_compat"],
   },
   cloudflare: {
+    observability: { enabled: true, traces: { enabled: true } },
     name: "mj-christmas",
     account_id: "8081f321e6bd77a3072e9e85069c1aaa",
     send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: ["cadeaux@camping.christmas"] }],

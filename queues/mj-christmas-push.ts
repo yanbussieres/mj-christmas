@@ -12,10 +12,13 @@ export default defineQueue<PushJob>(async (batch) => {
     try {
       await deliverPush(message.body);
       message.ack();
-    } catch {
+    } catch (error) {
       console.error("push_delivery_retry", {
         eventId: message.body.eventId,
         attempt: message.attempts,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        // A stack identifies the failing operation without logging subscriptions or keys.
+        frames: error instanceof Error ? error.stack?.split("\n").slice(1, 4) : [],
       });
       message.retry({ delaySeconds: 20 });
     }
