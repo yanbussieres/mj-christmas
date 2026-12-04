@@ -8,7 +8,7 @@ export default defineConfig({
   inference: { appType: "spa" },
   worker: {
     compatibility_date: "2026-11-30",
-    compatibility_flags: ["nodejs_compat"],
+    compatibility_flags: ["nodejs_compat", "fetch_redirect_error"],
   },
   cloudflare: {
     observability: { enabled: true, traces: { enabled: true } },

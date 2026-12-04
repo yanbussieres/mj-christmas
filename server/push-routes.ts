@@ -27,6 +27,9 @@ pushRoutes.post("/subscribe", async (c) => {
   return c.json({ ok: true });
 });
 const endpointSchema = z.object({ endpoint: z.url().max(2048) });
+const testSchema = endpointSchema.extend({
+  channel: z.enum(["chat", "checkers"]).default("chat"),
+});
 pushRoutes.post("/unsubscribe", async (c) => {
   const parsed = endpointSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "Abonnement invalide." }, 400);
@@ -45,7 +48,7 @@ pushRoutes.post("/test", async (c) => {
     key: `push-test:${getUser()!.id}`,
   });
   if (!limit.success) return c.json({ error: "Attends une minute avant un autre test." }, 429);
-  const parsed = endpointSchema.safeParse(await c.req.json().catch(() => null));
+  const parsed = testSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "Abonnement invalide." }, 400);
   const entry = await db
     .select()
@@ -65,7 +68,7 @@ pushRoutes.post("/test", async (c) => {
       userId: entry.userId,
       sessionId: entry.sessionId,
       eventId: `test:${crypto.randomUUID()}`,
-      channel: "chat",
+      channel: parsed.data.channel,
       body: "Ça fonctionne! Les alertes du camping peuvent te rejoindre même quand l’onglet est fermé.",
       createdAt: Date.now(),
     },

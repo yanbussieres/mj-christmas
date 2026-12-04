@@ -143,7 +143,10 @@ export function setupActivityNotifications(options: {
       try {
         const subscription = await registration?.pushManager.getSubscription();
         if (!subscription) throw new Error("Réactive les alertes sur cet appareil.");
-        await pushRequest("test", { endpoint: subscription.endpoint });
+        await pushRequest("test", {
+          endpoint: subscription.endpoint,
+          channel: button.closest("#chat-panel") ? "chat" : "checkers",
+        });
         updateControls("Test prévu dans 10 secondes. Tu peux fermer l’onglet pour essayer!");
       } catch (error) {
         updateControls(error instanceof Error ? error.message : "Le test n’a pas pu être envoyé.");

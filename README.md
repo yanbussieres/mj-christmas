@@ -131,7 +131,11 @@ Le service worker affiche une alerte générique, sans le texte privé du messag
 clic ouvre la bonne bulle. Il ne met aucune page en cache. Les notifications d’un même
 canal se remplacent; les WebSockets gèrent seulement les badges pour éviter un double
 envoi. « Tester les alertes » envoie un test à cet appareil dix secondes plus tard;
-on peut fermer l’onglet pendant ce délai. « Désactiver » retire l’abonnement côté serveur
+on peut fermer l’onglet pendant ce délai. Le test utilise le canal de la bulle ouverte
+(jasette ou dames), sans publier de message ni jouer de coup. Le Worker active explicitement
+`fetch_redirect_error`, requis avec sa date de compatibilité pour refuser les redirections
+lors de l’envoi signé. Les diagnostics de livraison masquent les URL et les clés.
+« Désactiver » retire l’abonnement côté serveur
 et navigateur. Sur iPhone/iPad, ouvrir le site depuis son icône ajoutée à l’écran d’accueil.
 Les badges restent disponibles sans permission.
 
