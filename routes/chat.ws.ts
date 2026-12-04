@@ -1,3 +1,4 @@
+import { queueActivity } from "../server/push";
 import { getSession } from "void/auth";
 import { db, and, eq, gt } from "void/db";
 import { defineRoom, type RoomContext } from "void/ws";
@@ -130,6 +131,12 @@ async function summonChef(context: ChatContext, trigger: ChatMessage) {
     if (!reply) return;
     await closeExpiredConnections(context);
     await context.room.broadcast({ type: "chat.message", message: reply });
+    await queueActivity({
+      channel: "chat",
+      eventId: `chat:${reply.id}`,
+      excludeUserId: reply.userId,
+      body: "Et-IA-nne a répondu dans la jasette.",
+    });
     await context.room.broadcast({
       type: "chat.chef-status",
       requestId: trigger.id,
@@ -249,6 +256,12 @@ export default defineRoom({
     }
     await closeExpiredConnections(context);
     await context.room.broadcast({ type: "chat.message", message: outcome.message });
+    await queueActivity({
+      channel: "chat",
+      eventId: `chat:${outcome.message.id}`,
+      excludeUserId: outcome.message.userId,
+      body: "Un nouveau message t’attend dans la jasette.",
+    });
     if (mentionsChef(outcome.message.text)) await summonChef(context, outcome.message);
   },
   actions: {

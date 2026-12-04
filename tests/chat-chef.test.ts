@@ -1,3 +1,4 @@
+vi.mock("../server/push", () => ({ queueActivity: vi.fn().mockResolvedValue(undefined) }));
 import { describe, it, expect, vi, beforeEach } from "vite-plus/test";
 const mocks = vi.hoisted(() => ({ sessionValid: true, email: "mj@example.com", run: vi.fn() }));
 vi.mock("void/auth", () => ({ getSession: () => ({ session: { id: "session-mj" } }) }));

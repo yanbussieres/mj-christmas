@@ -25,6 +25,7 @@
     "src",
     "routes",
     "server",
+    "queues",
     "db",
     "auth.ts",
     "env.ts",

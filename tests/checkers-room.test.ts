@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { queueActivity } from "../server/push";
+vi.mock("../server/push", () => ({ queueActivity: vi.fn().mockResolvedValue(undefined) }));
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { DraughtsPlayer } from "rapid-draughts";
 import { newGame, snapshot } from "../server/checkers-game";
 import type { CheckersEvent, SavedGame } from "../shared/checkers";
@@ -96,6 +98,7 @@ function fixture() {
 }
 
 describe("checkers room autosave", () => {
+  beforeEach(() => vi.mocked(queueActivity).mockClear());
   it("persists before broadcasting, then a reconnect sync restores the move", async () => {
     session.valid = true;
     const f = fixture();
@@ -107,6 +110,14 @@ describe("checkers room autosave", () => {
     await room.onMessage!(f.ctx, { type: "checkers.sync" });
     expect(f.messages.at(-1)).toEqual({ type: "checkers.state", game: snapshot(f.saved) });
     expect(snapshot(f.saved).player).toBe(DraughtsPlayer.LIGHT);
+    expect(queueActivity).toHaveBeenCalledTimes(1);
+    expect(queueActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel: "checkers",
+        recipientEmail: "yan@example.com",
+        body: "C’est à toi de jouer aux dames.",
+      }),
+    );
   });
   it("does not announce a move when persistent storage fails", async () => {
     const f = fixture();
@@ -122,6 +133,7 @@ describe("checkers room autosave", () => {
     ).rejects.toThrow("Storage unavailable");
     expect(f.broadcasts).toEqual([]);
     expect(f.saved.revision).toBe(0);
+    expect(queueActivity).not.toHaveBeenCalled();
   });
   it("accepts only one of two concurrent commands from the same revision", async () => {
     const f = fixture();
@@ -136,6 +148,7 @@ describe("checkers room autosave", () => {
     expect(f.saved.revision).toBe(1);
     expect(f.saved.history).toHaveLength(1);
     expect(f.broadcasts).toHaveLength(1);
+    expect(queueActivity).toHaveBeenCalledTimes(1);
     expect(f.messages.some((event) => event.type === "checkers.error")).toBe(true);
   });
   it("rejects a revoked session before reading or writing the game", async () => {

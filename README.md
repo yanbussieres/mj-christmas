@@ -106,12 +106,34 @@ conversation) efface le badge. Les curseurs de lecture sont propres au compte, c
 sur cet appareil et synchronisés entre onglets. Le premier historique n’émet pas d’alerte;
 les messages propres et les répétitions de reconnexion ne créent pas de doublons.
 
-« Activer les alertes » demande la permission du navigateur uniquement au clic. Les
-notifications natives utilisent l’API standard `ServiceWorkerRegistration.showNotification`;
-leur clic ouvre le bon panneau. Leur texte ne révèle pas le contenu privé des messages.
-Le service worker `/notifications-sw.js` ne cache aucune page et ne modifie pas le réseau.
-Ces alertes arrivent tant que la page est ouverte et son WebSocket connecté; ce n’est pas
-un abonnement Web Push quand le site est fermé. Les badges fonctionnent sans permission.
+Décision mise à jour : à la demande de Yan, les alertes doivent aussi arriver lorsque
+le site est fermé. Cette exigence remplace la première version « site ouvert » livrée
+dans `9bd85cc`. On suit [les files d’attente Void](https://void.cloud/guide/queues) et
+[Web Push documenté par Cloudflare](https://developers.cloudflare.com/agents/agent-class/communication-channels/webhooks/push-notifications/).
+
+« Activer les alertes » demande la permission uniquement au clic, inscrit le navigateur
+avec PushManager/VAPID et conserve son abonnement dans D1, lié au compte et à sa session.
+`queues/mj-christmas-push.ts` livre les notifications via la bibliothèque `web-push` (chiffrement et
+signature VAPID) et le fetch natif du Worker. Les clés `VAPID_PUBLIC_KEY` et
+`VAPID_PRIVATE_KEY` sont des secrets Cloudflare, jamais inscrits au dépôt. La migration
+`20261204143509_legal_slyde.sql` crée uniquement la table des abonnements.
+
+Les messages enregistrés (y compris Et-IA-nne) et les changements acceptés aux dames
+produisent les alertes. Pas d’envoi à l’auteur, pas d’alerte sur un historique, une sync
+ou un coup refusé. Le destinataire et la session encore valide sont vérifiés à l’envoi;
+une déconnexion/révocation bloque donc aussi les tâches déjà en attente. Les abonnements
+expirés (404/410) sont retirés. La file réessaie les échecs cinq fois et abandonne les
+alertes de plus de cinq minutes. Un échec de mise en file est journalisé et ne fait pas
+échouer un message ou coup déjà sauvegardé. Il n’y a pas de garantie de réception si
+le navigateur, le système ou le service push refuse la livraison.
+
+Le service worker affiche une alerte générique, sans le texte privé du message, et son
+clic ouvre la bonne bulle. Il ne met aucune page en cache. Les notifications d’un même
+canal se remplacent; les WebSockets gèrent seulement les badges pour éviter un double
+envoi. « Tester les alertes » envoie un test à cet appareil dix secondes plus tard;
+on peut fermer l’onglet pendant ce délai. « Désactiver » retire l’abonnement côté serveur
+et navigateur. Sur iPhone/iPad, ouvrir le site depuis son icône ajoutée à l’écran d’accueil.
+Les badges restent disponibles sans permission.
 
 La jasette garde sa zone d’envoi accessible sur mobile, range les voix dans un volet repliable,
 conserve la position de lecture lors des reconnexions et se ferme lorsqu’on ouvre les dames.

@@ -43,3 +43,14 @@ export const sudokuLibrary = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.visitorId, table.id] })],
 );
+
+export const pushSubscriptions = sqliteTable("push_subscriptions", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  sessionId: text("session_id").notNull(),
+  subscription: text("subscription", { mode: "json" })
+    .$type<import("web-push").PushSubscription>()
+    .notNull(),
+  lastEvent: text("last_event"),
+  updatedAt: integer("updated_at").notNull(),
+});

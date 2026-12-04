@@ -1,3 +1,5 @@
+import { queueActivity } from "../server/push";
+vi.mock("../server/push", () => ({ queueActivity: vi.fn().mockResolvedValue(undefined) }));
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import room, { clientMessageSchema } from "../routes/chat.ws";
 
@@ -55,6 +57,7 @@ function fixture() {
 }
 
 beforeEach(() => {
+  vi.mocked(queueActivity).mockClear();
   sessionLookup.email = env.MJ_EMAIL;
 });
 describe("private chat", () => {
@@ -86,6 +89,14 @@ describe("private chat", () => {
     expect(state.broadcast).toHaveBeenCalledTimes(1);
     await room.onMessage!(state.context, message);
     expect(state.broadcast).toHaveBeenCalledTimes(1);
+    expect(queueActivity).toHaveBeenCalledTimes(1);
+    expect(queueActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel: "chat",
+        excludeUserId: "mj",
+        eventId: `chat:${message.id}`,
+      }),
+    );
     expect(state.connection.send).toHaveBeenCalledWith(
       expect.objectContaining({ type: "chat.message" }),
     );
@@ -97,5 +108,6 @@ describe("private chat", () => {
     expect(state.connection.close).toHaveBeenCalledWith(4001, "Session terminée");
     expect(state.stored.size).toBe(0);
     expect(state.broadcast).not.toHaveBeenCalled();
+    expect(queueActivity).not.toHaveBeenCalled();
   });
 });

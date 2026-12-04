@@ -1,3 +1,5 @@
+import { queueActivity } from "../server/push";
+import { checkersActivity } from "../src/activity-state";
 import { getSession } from "void/auth";
 import { db, and, eq, gt } from "void/db";
 import { defineRoom } from "void/ws";
@@ -80,7 +82,11 @@ export default defineRoom({
       // Archive finished rounds; save every accepted move atomically before broadcast.
       if (next.id !== current.id) await tx.put(`archive:${current.id}`, current);
       await tx.put("game", next);
-      return { game: next, error: null };
+      return {
+        game: next,
+        error: null,
+        changed: next.id !== current.id || next.revision !== current.revision,
+      };
     });
     if (result.error) await ctx.connection.send({ type: "checkers.error", message: result.error });
     if (result.error || event.type === "checkers.sync") {
@@ -96,6 +102,17 @@ export default defineRoom({
         connection.close(4001, "Session terminée");
     }
     await ctx.room.broadcast({ type: "checkers.state", game: snapshot(result.game) });
+    const recipient = actor === DraughtsPlayer.DARK ? DraughtsPlayer.LIGHT : DraughtsPlayer.DARK;
+    const activity = checkersActivity(snapshot(result.game), recipient);
+    if (result.changed && activity)
+      await queueActivity({
+        channel: "checkers",
+        eventId: `checkers:${result.game.id}:${result.game.revision}`,
+        recipientEmail: String(
+          recipient === DraughtsPlayer.LIGHT ? ctx.env.OWNER_EMAIL : ctx.env.MJ_EMAIL,
+        ),
+        body: activity.text,
+      });
   },
   actions: {
     revokeSession(ctx, sessionId: string, code: number) {

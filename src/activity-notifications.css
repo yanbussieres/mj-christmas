@@ -24,6 +24,9 @@
   color: #173c32;
   text-decoration: underline;
 }
+.activity-test {
+  margin-inline-start: 12px;
+}
 .activity-settings small {
   display: block;
   font-size: 0.65rem;

@@ -1,3 +1,4 @@
+import { pushRoutes } from "../server/push-routes";
 import type { RateLimit } from "@cloudflare/workers-types";
 import type { CloudBindings } from "void";
 import { getUser } from "void/auth";
@@ -124,6 +125,8 @@ app.use(
     onError: (context) => context.json({ error: "La demande est trop longue." }, 413),
   }),
 );
+
+app.route("/api/push", pushRoutes);
 
 app.get("/api/health", (context) => context.json({ ok: true }));
 
