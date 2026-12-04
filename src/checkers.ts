@@ -5,7 +5,10 @@ import { playerName, type CheckersSnapshot } from "../shared/checkers";
 import "./checkers.css";
 
 /** Mount once; call setUser whenever native auth reports a session change. */
-export function setupCheckers(container: HTMLElement) {
+export function setupCheckers(
+  container: HTMLElement,
+  onState?: (game: CheckersSnapshot, player: DraughtsPlayer) => void,
+) {
   container.innerHTML = `<div class="checkers-crowns" aria-hidden="true">♛ ♛ ♛ ♛ ♛ ♛ ♛ ♛ ♛ ♛ ♛ ♛</div><div class="checkers-heading"><div><span class="checkers-kicker">Le coin des stratèges</span><h2>Notre partie de dames</h2><p>MJ contre Yan. Un petit coup entre deux biscuits.</p></div><span class="checkers-save" role="status">Connexion à la partie…</span></div>
  <div class="checkers-layout"><div><div class="checkers-players"><span><i class="checkers-dot dark"></i> MJ · rouges</span><span><i class="checkers-dot light"></i> Yan · crème</span></div><p class="checkers-turn" aria-live="polite"></p><div class="checkers-board" aria-label="Damier de dames anglaises"></div><p class="checkers-help">Choisis ton pion, puis une destination illuminée.</p><div class="checkers-options" aria-label="Coups possibles"></div><p class="checkers-error" role="alert"></p></div>
  <aside class="checkers-side"><details class="checkers-history"><summary>Le carnet de la partie</summary><ol></ol></details><button class="checkers-rematch" type="button" hidden>Je veux une revanche!</button><p class="checkers-rematch-note"></p></aside></div>`;
@@ -196,6 +199,7 @@ export function setupCheckers(container: HTMLElement) {
       if (activeGeneration !== generation) return;
       if (event.type === "checkers.welcome") {
         player = event.player;
+        if (game) onState?.(game, player);
         render();
         return;
       }
@@ -214,6 +218,7 @@ export function setupCheckers(container: HTMLElement) {
         )
           return;
         game = event.game;
+        if (player !== undefined) onState?.(game, player);
         pending = false;
         clearTimeout(pendingTimer);
         selected = undefined;

@@ -96,3 +96,24 @@ Décision de Yan du 3 décembre 2026, après `2f8644f` : le portrait boomer pass
 Le texte s’affiche avant la synthèse. `/api/boomer-voice` exige le compte autorisé, une réplique de 10 à 400 caractères, la même origine et limite les synthèses à dix par minute par compte. La réponse PCM mono 24 kHz est emballée en WAV avec `wavefile`, puis lue par Web Audio, débloqué directement au clic. Réécouter réutilise l’audio décodé sans nouvel appel; Arrêter, changement d’onglet et déconnexion interrompent la lecture. En cas d’erreur, le conseil reste et Réécouter relance la synthèse. Aucun retour automatique à la voix système; la ligne « Personnage IA · voix de synthèse fr-CA » est retirée à la demande explicite de Yan. L’accent et le naturel sont dirigés par le modèle, sans clonage de la personne photographiée.
 
 Le portrait anime aussi sa bouche à partir du volume réellement lu : `AnalyserNode` pilote une déformation légère et localisée des lèvres et de la mâchoire dans un Canvas superposé à la photo originale. Le visage revient au sourire pendant les silences, à la fin, à l’arrêt et à la déconnexion. C’est une animation réactive au son, pas une synchronisation phonétique ou une vidéo générée.
+
+### Notifications des dames et de la jasette (4 décembre 2026)
+
+Les deux bulles affichent maintenant l’activité reçue par les WebSockets Void existants :
+compteur de messages non lus dans la jasette et badge « À toi! », « Revanche » ou « Fin »
+aux dames. Le titre de l’onglet affiche le total. Ouvrir le panneau (et lire le bas de la
+conversation) efface le badge. Les curseurs de lecture sont propres au compte, conservés
+sur cet appareil et synchronisés entre onglets. Le premier historique n’émet pas d’alerte;
+les messages propres et les répétitions de reconnexion ne créent pas de doublons.
+
+« Activer les alertes » demande la permission du navigateur uniquement au clic. Les
+notifications natives utilisent l’API standard `ServiceWorkerRegistration.showNotification`;
+leur clic ouvre le bon panneau. Leur texte ne révèle pas le contenu privé des messages.
+Le service worker `/notifications-sw.js` ne cache aucune page et ne modifie pas le réseau.
+Ces alertes arrivent tant que la page est ouverte et son WebSocket connecté; ce n’est pas
+un abonnement Web Push quand le site est fermé. Les badges fonctionnent sans permission.
+
+La jasette garde sa zone d’envoi accessible sur mobile, range les voix dans un volet repliable,
+conserve la position de lecture lors des reconnexions et se ferme lorsqu’on ouvre les dames.
+Les envois, coups et notifications de vérification utilisent des événements simulés en navigateur,
+sans ajouter de messages ni déplacer de pions dans la vraie partie.

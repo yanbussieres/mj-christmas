@@ -240,3 +240,75 @@
   background: #fff8e7;
   border-bottom: 1px solid #ddd4c4;
 }
+.chat-voice-settings {
+  padding: 8px 18px;
+  background: #fff8e7;
+  border-bottom: 1px solid #ddd4c4;
+}
+.chat-voice-settings summary {
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+.chat-voice-settings .chat-voice {
+  padding-top: 8px;
+}
+/* Keep the composer in view, including above a mobile keyboard. */
+.chat-panel {
+  height: min(760px, calc(100dvh - 110px));
+}
+.chat-panel .activity-settings {
+  flex: 0 0 auto;
+}
+#chat-container {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+.chat-dock .chat-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+}
+.chat-dock .chat-messages {
+  flex: 1;
+  height: auto;
+  min-height: 70px;
+  overscroll-behavior: contain;
+}
+.chat-dock .chat-heading,
+.chat-dock .chat-chef-disclosure,
+.chat-dock .chat-voice-settings,
+.chat-dock .chat-form {
+  flex: 0 0 auto;
+}
+.chat-dock .chat-form {
+  max-height: 48%;
+  overflow-y: auto;
+  padding: 10px 14px;
+}
+.chat-dock .chat-heading {
+  padding: 8px 14px;
+}
+.chat-dock .chat-chef-disclosure {
+  padding: 6px 14px;
+}
+.chat-dock .chat-feedback:empty {
+  display: none;
+}
+.chat-dock .chat-voice-settings[open] {
+  max-height: 120px;
+  overflow-y: auto;
+}
+@media (max-height: 600px) {
+  .chat-dock .chat-heading,
+  .chat-dock .chat-chef-disclosure,
+  .chat-panel .activity-settings small {
+    display: none;
+  }
+  .chat-panel {
+    bottom: 60px;
+    max-height: calc(100dvh - 70px);
+    height: calc(100dvh - 70px);
+  }
+}

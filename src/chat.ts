@@ -2,8 +2,15 @@ import { connect } from "void/ws";
 import "./chat.css";
 import { maleCanadianVoices } from "./canadian-voices";
 
-export function setupChat(container: HTMLElement, userId: string) {
-  container.innerHTML = `<div class="chat-card"><div class="chat-heading"><span aria-hidden="true">✉</span><div><h3>Le petit salon du camping</h3><p class="chat-connection" role="status">Connexion au camping…</p></div></div><p class="chat-chef-disclosure"><strong>Et-IA-nne</strong><br />Mentionne <b>@Et-IA-nne</b> pour l’inviter à répondre.</p><div class="chat-voice"><label><input type="checkbox" /> Écouter les réponses du chef</label><button type="button" hidden>Arrêter la voix</button><label><select class="chat-voice-choice" aria-label="Choisir la voix du chef"></select></label><button type="button" class="chat-voice-preview">Essayer la voix</button><small>Voix de synthèse du navigateur.</small></div><ol class="chat-messages" aria-label="Votre conversation commune avec Et-IA-nne" aria-live="polite" aria-relevant="additions"></ol><div class="chat-chef-jobs" role="status"></div><form class="chat-form"><textarea id="chat-text" aria-label="Ton message" maxlength="1000" rows="3" required placeholder="Allô vous deux! Ou @Et-IA-nne, une idée pour le souper?" disabled></textarea><div><button class="button green" type="submit" disabled>Envoyer</button></div><button class="chat-invite-chef" type="button">🍲 Inviter @Et-IA-nne</button><p class="chat-feedback" role="status"></p><details class="chat-chef-sources"><summary>Les inspirations du personnage</summary><p>Personnage fictif inspiré de contenus culinaires publics; ce n’est pas Étienne Nadeau et il ne représente pas ses restaurants. Une IA peut se tromper. Ses idées ne sont pas des recettes ou des propos officiels. <a href="https://linktr.ee/etienne.nadeauu" target="_blank" rel="noopener noreferrer">Profil public</a> · <a href="https://etiennenadeau.gronda.com/" target="_blank" rel="noopener noreferrer">cuisine et publications</a> · <a href="https://asginfluence.com/etiennenadeau" target="_blank" rel="noopener noreferrer">présentation publique</a>.</p></details></form></div>`;
+export function setupChat(
+  container: HTMLElement,
+  userId: string,
+  activity?: {
+    messages: (messages: { sequence: number; userId: string }[], history: boolean) => void;
+    read: () => void;
+  },
+) {
+  container.innerHTML = `<div class="chat-card"><div class="chat-heading"><span aria-hidden="true">✉</span><div><h3>Le petit salon du camping</h3><p class="chat-connection" role="status">Connexion au camping…</p></div></div><p class="chat-chef-disclosure"><strong>Et-IA-nne</strong><br />Mentionne <b>@Et-IA-nne</b> pour l’inviter à répondre.</p><details class="chat-voice-settings"><summary>Voix du chef</summary><div class="chat-voice"><label><input type="checkbox" /> Écouter les réponses du chef</label><button type="button" hidden>Arrêter la voix</button><label><select class="chat-voice-choice" aria-label="Choisir la voix du chef"></select></label><button type="button" class="chat-voice-preview">Essayer la voix</button><small>Voix de synthèse du navigateur.</small></div></details><ol class="chat-messages" aria-label="Votre conversation commune avec Et-IA-nne" aria-live="polite" aria-relevant="additions"></ol><div class="chat-chef-jobs" role="status"></div><form class="chat-form"><textarea id="chat-text" aria-label="Ton message" maxlength="1000" rows="3" required placeholder="Allô vous deux! Ou @Et-IA-nne, une idée pour le souper?" disabled></textarea><div><button class="button green" type="submit" disabled>Envoyer</button></div><button class="chat-invite-chef" type="button">🍲 Inviter @Et-IA-nne</button><p class="chat-feedback" role="status"></p><details class="chat-chef-sources"><summary>Les inspirations du personnage</summary><p>Personnage fictif inspiré de contenus culinaires publics; ce n’est pas Étienne Nadeau et il ne représente pas ses restaurants. Une IA peut se tromper. Ses idées ne sont pas des recettes ou des propos officiels. <a href="https://linktr.ee/etienne.nadeauu" target="_blank" rel="noopener noreferrer">Profil public</a> · <a href="https://etiennenadeau.gronda.com/" target="_blank" rel="noopener noreferrer">cuisine et publications</a> · <a href="https://asginfluence.com/etiennenadeau" target="_blank" rel="noopener noreferrer">présentation publique</a>.</p></details></form></div>`;
   const list = container.querySelector<HTMLOListElement>(".chat-messages")!;
   const status = container.querySelector<HTMLElement>(".chat-connection")!;
   const feedback = container.querySelector<HTMLElement>(".chat-feedback")!;
@@ -113,6 +120,7 @@ export function setupChat(container: HTMLElement, userId: string) {
       /* Storage is optional. */
     }
   });
+  list.addEventListener("scroll", () => activity?.read());
   socket.on("open", () => {
     if (disposed) return;
     online = true;
@@ -234,7 +242,9 @@ export function setupChat(container: HTMLElement, userId: string) {
       list.insertBefore(item, next || null);
       if (event.type === "chat.message" && message.userId === "chef-etienne-ai") say(message.text);
     }
-    if (nearBottom || event.type === "chat.history") list.scrollTop = list.scrollHeight;
+    // Reconnection must not jump away from older messages being read.
+    if (nearBottom) list.scrollTop = list.scrollHeight;
+    activity?.messages(messages, event.type === "chat.history");
   });
   invite.addEventListener("click", () => {
     if (input.value.length + "@Et-IA-nne ".length > 1000) {

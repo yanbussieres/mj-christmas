@@ -1,0 +1,40 @@
+.activity-badge {
+  display: inline-block;
+  min-width: 1.5em;
+  margin: 0 0 0 6px !important;
+  padding: 2px 6px;
+  border-radius: 1em;
+  background: #ffedac;
+  color: #65231e;
+  font-size: 0.75em;
+  line-height: 1.5;
+}
+.activity-badge[hidden] {
+  display: none;
+}
+.activity-settings {
+  padding: 8px 16px;
+  border-bottom: 1px solid #ddd4c4;
+}
+.activity-settings button {
+  font: inherit;
+  font-size: 0.75rem;
+  background: transparent;
+  border: 0;
+  color: #173c32;
+  text-decoration: underline;
+}
+.activity-settings small {
+  display: block;
+  font-size: 0.65rem;
+  line-height: 1.4;
+  color: #526451;
+  margin-top: 4px;
+}
+@media (max-width: 480px) {
+  .chat-dock .chat-bubble,
+  .checkers-dock .chat-bubble {
+    padding: 10px 12px;
+    font-size: 0.85rem;
+  }
+}

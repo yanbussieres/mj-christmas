@@ -6,6 +6,7 @@ import type { HyperframesPlayer } from "@hyperframes/player";
 import { setupSudokus } from "./sudoku";
 import { setupAuthUI, openLogin, getCurrentUser } from "./auth-ui";
 import { setupChat } from "./chat";
+import { setupActivityNotifications } from "./activity-notifications";
 import { setupCheckers } from "./checkers";
 import { setupMontageVoice } from "./montage-voice";
 import { setupCampingGame } from "./camping-game";
@@ -70,6 +71,7 @@ const lights = Array.from({ length: 24 }, (_, i) => `<i style="--i:${i}" class="
   "",
 );
 const bikeScene = `<span class="bike-scene" role="img" aria-label="Animation IA de MJ qui pédale en ville"><img src="/photos/balade-rue.webp" alt="" /><span class="bike-rider"><span class="bike-frames"></span></span></span>`;
+const activitySettings = `<div class="activity-settings"><button type="button" class="activity-permission">🔔 Activer les alertes</button><small role="status"></small></div>`;
 const photoButton = (index: number, extra = "") =>
   `<button class="polaroid ${extra}" data-photo="${index}" aria-label="Agrandir la photo : ${photos[index]!.caption}">${index === 8 ? bikeScene : `<img src="/photos/${photos[index]!.file}.webp" alt="${photos[index]!.alt}" loading="${index === 0 ? "eager" : "lazy"}" />`}${[0, 2, 7, 8].includes(index) ? `<img class="etienne-photobomb cameo-${index}" src="/animations/etienne-photo.webp" alt="Photomontage avec Étienne" loading="lazy" />` : ""}<span>${photos[index]!.caption}</span></button>`;
 document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
@@ -107,8 +109,8 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
     </div></section>
     <section id="jeux" class="games-section section-pad" aria-labelledby="games-heading"><div class="wrap games-layout"><div class="games-copy"><p class="eyebrow">LA PAUSE SUR LA CHAISE DE CAMPING</p><h2 id="games-heading">Un p’tit sudoku<br /><em>entre deux fêtes?</em></h2></div><div id="sudoku-container"></div></div></section>
     <footer class="footer"><div class="garland footer-garland" aria-hidden="true">${lights}</div><p class="handwritten">Le meilleur reste à venir.</p><p>Joyeux Noël du campeur, MJ. Et bonne fête!</p><a href="#">Retour au sapin</a><span aria-hidden="true">⛺ ♥ 🎄</span></footer>
-    <aside id="dames" class="checkers-dock" hidden><button class="chat-bubble" popovertarget="checkers-panel" aria-label="Ouvrir notre partie de dames">♛ Les dames</button><div id="checkers-panel" popover role="dialog" aria-label="Notre partie de dames"><div class="chat-panel-bar"><strong>♛ MJ contre Yan</strong><button popovertarget="checkers-panel" popovertargetaction="hide" aria-label="Réduire les dames">✕</button></div><div id="checkers-container"></div></div></aside>
-    <aside id="jasette" class="chat-dock" aria-label="La jasette à trois" hidden><button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false"><span aria-hidden="true">☏</span> La jasette</button><div id="chat-panel" class="chat-panel" hidden><div class="chat-panel-bar"><strong>MJ · Yan · Et-IA-nne</strong><button id="chat-minimize" aria-label="Réduire la jasette">✕</button></div><div id="chat-container"></div></div></aside>
+    <aside id="dames" class="checkers-dock" hidden><button class="chat-bubble" popovertarget="checkers-panel" aria-label="Ouvrir notre partie de dames">♛ Les dames</button><div id="checkers-panel" popover role="dialog" aria-label="Notre partie de dames"><div class="chat-panel-bar"><strong>♛ MJ contre Yan</strong><button popovertarget="checkers-panel" popovertargetaction="hide" aria-label="Réduire les dames">✕</button></div>${activitySettings}<div id="checkers-container"></div></div></aside>
+    <aside id="jasette" class="chat-dock" aria-label="La jasette à trois" hidden><button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false"><span aria-hidden="true">☏</span> La jasette</button><div id="chat-panel" class="chat-panel" role="dialog" aria-label="La jasette" hidden><div class="chat-panel-bar"><strong>MJ · Yan · Et-IA-nne</strong><button id="chat-minimize" aria-label="Réduire la jasette">✕</button></div>${activitySettings}<div id="chat-container"></div></div></aside>
   </main>
   <dialog id="photo-dialog" aria-label="Album photo"><button id="photo-close" class="dialog-close" aria-label="Fermer la photo">✕</button><figure><div class="photo-stage"><img id="photo-large" alt="" /><div id="photo-bike" hidden>${bikeScene}</div><img id="photo-etienne" src="/animations/etienne-photo.webp" alt="Photomontage avec Étienne" hidden /><div class="romance-decor" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<span style="--heart-x:${i % 2 ? 85 + (i % 9) : 3 + (i % 9)}%;--heart-y:${8 + ((i * 19) % 78)}%;--heart-delay:${-i * 0.6}s">${["♥", "💕", "✧", "💘"][i % 4]}</span>`).join("")}<b class="romance-label">Baby Boy, grand romantique ♥</b></div></div><figcaption id="photo-caption"></figcaption><button type="button" id="bike-motion" class="text-button" hidden>Mettre le vélo sur pause</button></figure><div class="photo-controls"><button id="photo-prev">Photo précédente</button><span id="photo-count"></span><button id="photo-next">Photo suivante</button></div></dialog>
 `;
@@ -126,13 +128,38 @@ radio.addEventListener("playing", () => {
 const chatDock = document.querySelector<HTMLElement>("#jasette")!;
 const chatPanel = document.querySelector<HTMLElement>("#chat-panel")!;
 const chatToggle = document.querySelector<HTMLButtonElement>("#chat-toggle")!;
+const checkersPanel = document.querySelector<HTMLElement>("#checkers-panel")!;
+const activity = setupActivityNotifications({
+  chatButton: chatToggle,
+  checkersButton: document.querySelector<HTMLButtonElement>("#dames > button")!,
+  isOpen(channel) {
+    if (channel === "checkers") return checkersPanel.matches(":popover-open");
+    const list = document.querySelector<HTMLOListElement>(".chat-messages");
+    return (
+      !chatPanel.hidden && (!list || list.scrollHeight - list.scrollTop - list.clientHeight < 100)
+    );
+  },
+  open(channel) {
+    if (channel === "chat") showChat(true);
+    else checkersPanel.showPopover();
+  },
+});
+checkersPanel.addEventListener("toggle", () => {
+  if (checkersPanel.matches(":popover-open")) {
+    chatPanel.hidden = true;
+    chatToggle.setAttribute("aria-expanded", "false");
+    activity.markRead("checkers");
+  }
+});
 function showChat(open: boolean) {
   chatPanel.hidden = !open;
   chatToggle.setAttribute("aria-expanded", String(open));
   if (open) {
+    checkersPanel.hidePopover();
     const messages = document.querySelector<HTMLOListElement>(".chat-messages");
     if (messages) messages.scrollTop = messages.scrollHeight;
-    document.querySelector<HTMLTextAreaElement>("#chat-text")?.focus();
+    document.querySelector<HTMLTextAreaElement>("#chat-text")?.focus({ preventScroll: true });
+    activity.markRead("chat");
   } else chatToggle.focus();
 }
 chatToggle.addEventListener("click", () => showChat(Boolean(chatPanel.hidden)));
@@ -259,7 +286,10 @@ dialog.addEventListener("keydown", (event) => {
   if (event.key === "ArrowLeft") showPhoto(activePhoto - 1);
   if (event.key === "ArrowRight") showPhoto(activePhoto + 1);
 });
-const checkers = setupCheckers(document.querySelector<HTMLElement>("#checkers-container")!);
+const checkers = setupCheckers(
+  document.querySelector<HTMLElement>("#checkers-container")!,
+  (game, player) => activity.checkersState(game, player),
+);
 let cleanupSudoku: (() => void) | undefined;
 let cleanupChat: (() => void) | undefined;
 let cleanupVideo: (() => void) | undefined;
@@ -271,6 +301,7 @@ setupAuthUI({
     cleanupChat?.();
     cleanupVideo?.();
     activeUserId = user?.id;
+    activity.setUser(user?.id);
     chatDock.hidden = !user;
     document.querySelector<HTMLElement>("#dames")!.hidden = !user;
     if (!user) document.querySelector<HTMLElement>("#checkers-panel")!.hidePopover();
@@ -286,7 +317,12 @@ setupAuthUI({
         document.querySelector<HTMLDivElement>("#sudoku-container")!,
         user.id,
       );
-      cleanupChat = setupChat(document.querySelector<HTMLDivElement>("#chat-container")!, user.id);
+      cleanupChat = setupChat(document.querySelector<HTMLDivElement>("#chat-container")!, user.id, {
+        messages: (messages, history) => activity.chatMessages(messages, history),
+        read: () => activity.markRead("chat"),
+      });
+      if (location.hash === "#jasette") showChat(true);
+      if (location.hash === "#dames") checkersPanel.showPopover();
     } else {
       birthdayGuest.stop();
       radio.pause();
