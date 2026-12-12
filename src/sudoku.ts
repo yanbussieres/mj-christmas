@@ -1,3 +1,5 @@
+import { isValidDraftValues, MoveHistory } from "./sudoku-history";
+
 type Difficulty = "easy" | "medium";
 type SavedPuzzle = {
   id: string;
@@ -16,6 +18,11 @@ export function setupSudokus(container: HTMLElement, userId: string) {
   const selected = new Map<Difficulty, string>();
   const history = new Map<Difficulty, { puzzles: HistoryEntry[]; next: string | null }>();
   const pending = new Map<Difficulty, string>();
+  const moves = new Map<string, MoveHistory>();
+  const inFlight = new Map<string, Promise<void>>();
+  // Puzzles whose last load or save failed: they keep their retry button.
+  const failed = new Set<string>();
+  const idleStatus = "Ta progression te suit sur tous tes appareils.";
   const key = (difficulty: Difficulty, id = selected.get(difficulty) ?? "original") =>
     `${difficulty}:${id}`;
   const getState = (difficulty: Difficulty) => states.get(key(difficulty));
@@ -26,13 +33,15 @@ export function setupSudokus(container: HTMLElement, userId: string) {
   const lifetime = new AbortController();
   let active: Difficulty = "easy";
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
-  container.innerHTML = `<div class="sudoku-card"><div class="sudoku-tabs" role="group" aria-label="Choisir une grille"><button data-puzzle="easy" aria-pressed="true">Au calme · Facile</button><button data-puzzle="medium" aria-pressed="false">Le défi · Moyen</button></div><div class="sudoku-library"><label for="sudoku-history">Mes grilles sauvegardées</label><select id="sudoku-history" aria-label="Reprendre une grille sauvegardée"></select><button class="button green" id="sudoku-new">Une nouvelle grille ✨</button></div><h3 id="sudoku-title">Au calme</h3><p class="sudoku-description"></p><p class="save-status" role="status">Chargement de ta grille…</p><div class="sudoku-grid" role="group" aria-labelledby="sudoku-title"></div><div class="sudoku-actions"><button class="button green" id="sudoku-check" disabled>Vérifier ma grille</button><button class="text-button" id="sudoku-reset" disabled>Effacer mes réponses</button></div><p class="sudoku-status" role="status" aria-live="polite">Ta progression te suit sur tous tes appareils.</p><button class="text-button" id="sudoku-retry" hidden>Réessayer</button></div>`;
+  container.innerHTML = `<div class="sudoku-card"><div class="sudoku-tabs" role="group" aria-label="Choisir une grille"><button data-puzzle="easy" aria-pressed="true">Au calme · Facile</button><button data-puzzle="medium" aria-pressed="false">Le défi · Moyen</button></div><div class="sudoku-library"><label for="sudoku-history">Mes grilles sauvegardées</label><select id="sudoku-history" aria-label="Reprendre une grille sauvegardée"></select><button class="button green" id="sudoku-new">Une nouvelle grille ✨</button></div><h3 id="sudoku-title">Au calme</h3><p class="sudoku-description"></p><p class="save-status" role="status">Chargement de ta grille…</p><div class="sudoku-grid" role="group" aria-labelledby="sudoku-title"></div><div class="sudoku-actions"><button class="text-button" id="sudoku-undo" disabled>Annuler</button><button class="text-button" id="sudoku-redo" disabled>Rétablir</button></div><div class="sudoku-actions"><button class="button green" id="sudoku-check" disabled>Vérifier ma grille</button><button class="text-button" id="sudoku-reset" disabled>Effacer mes réponses</button></div><p class="sudoku-status" role="status" aria-live="polite">Ta progression te suit sur tous tes appareils.</p><button class="text-button" id="sudoku-retry" hidden>Réessayer</button></div>`;
   const grid = container.querySelector<HTMLDivElement>(".sudoku-grid")!;
   const status = container.querySelector<HTMLParagraphElement>(".sudoku-status")!;
   const saveStatus = container.querySelector<HTMLParagraphElement>(".save-status")!;
   const checkButton = container.querySelector<HTMLButtonElement>("#sudoku-check")!;
   const resetButton = container.querySelector<HTMLButtonElement>("#sudoku-reset")!;
   const retryButton = container.querySelector<HTMLButtonElement>("#sudoku-retry")!;
+  const undoButton = container.querySelector<HTMLButtonElement>("#sudoku-undo")!;
+  const redoButton = container.querySelector<HTMLButtonElement>("#sudoku-redo")!;
   const historySelect = container.querySelector("select")!;
   const newButton = container.querySelector<HTMLButtonElement>("#sudoku-new")!;
   const description = container.querySelector<HTMLParagraphElement>(".sudoku-description")!;
@@ -58,20 +67,35 @@ export function setupSudokus(container: HTMLElement, userId: string) {
     }
     historySelect.value = current;
   }
-  async function loadHistory(difficulty: Difficulty, older = false) {
-    const previous = history.get(difficulty);
-    const cursor = older ? previous?.next : null;
-    const response = await fetch(
-      `/api/sudoku/${difficulty}/history${cursor ? `?before=${encodeURIComponent(cursor)}` : ""}`,
-      { signal: lifetime.signal },
-    );
-    if (!response.ok) throw new Error("Ton historique n’a pas pu charger.");
-    const page = (await response.json()) as { puzzles: HistoryEntry[]; next: string | null };
-    history.set(difficulty, {
-      puzzles: older ? [...previous!.puzzles, ...page.puzzles] : page.puzzles,
-      next: page.next,
+  /** Joins the request already running for `id`, and forgets it once it settles. */
+  function once(id: string, run: () => Promise<void>) {
+    let request = inFlight.get(id);
+    if (!request) {
+      request = run().finally(() => inFlight.delete(id));
+      inFlight.set(id, request);
+    }
+    return request;
+  }
+  function loadHistory(difficulty: Difficulty, older = false) {
+    return once(`history:${difficulty}:${older}`, async () => {
+      const cursor = older ? history.get(difficulty)?.next : null;
+      const response = await fetch(
+        `/api/sudoku/${difficulty}/history${cursor ? `?before=${encodeURIComponent(cursor)}` : ""}`,
+        { signal: lifetime.signal },
+      );
+      if (!response.ok) throw new Error("Ton historique n’a pas pu charger.");
+      const page = (await response.json()) as { puzzles: HistoryEntry[]; next: string | null };
+      // Keep grids added while the request was running.
+      const known = history.get(difficulty)?.puzzles ?? [];
+      history.set(difficulty, {
+        puzzles: [
+          ...known,
+          ...page.puzzles.filter((item) => !known.some((other) => other.id === item.id)),
+        ],
+        next: page.next,
+      });
+      if (active === difficulty) renderHistory();
     });
-    if (active === difficulty) renderHistory();
   }
   async function openDifficulty(difficulty: Difficulty) {
     try {
@@ -83,7 +107,7 @@ export function setupSudokus(container: HTMLElement, userId: string) {
         status.textContent =
           "Historique indisponible pour le moment. Ta grille originale reste accessible.";
     }
-    if (!disposed) await load(difficulty);
+    if (!disposed && active === difficulty) await load(difficulty);
   }
   historySelect.addEventListener("change", async () => {
     const difficulty = active;
@@ -91,13 +115,15 @@ export function setupSudokus(container: HTMLElement, userId: string) {
       try {
         await loadHistory(difficulty, true);
       } catch {
-        status.textContent = "Les anciennes grilles n’ont pas chargé. Réessaie.";
+        if (active === difficulty)
+          status.textContent = "Les anciennes grilles n’ont pas chargé. Réessaie.";
         renderHistory();
       }
       return;
     }
     void save(difficulty);
     selected.set(difficulty, historySelect.value);
+    status.textContent = idleStatus;
     render();
     await load(difficulty);
   });
@@ -141,7 +167,8 @@ export function setupSudokus(container: HTMLElement, userId: string) {
           "La création prend un peu plus de temps. Reclique pour retrouver la même demande.",
         );
       pending.delete(difficulty);
-      states.set(key(difficulty, created.id), { ...created, dirty: false, saving: false });
+      if (!states.has(key(difficulty, created.id)))
+        states.set(key(difficulty, created.id), { ...created, dirty: false, saving: false });
       selected.set(difficulty, created.id);
       const previous = history.get(difficulty) ?? { puzzles: [], next: null };
       history.set(difficulty, {
@@ -185,8 +212,65 @@ export function setupSudokus(container: HTMLElement, userId: string) {
       /* Server saving remains available when browser storage is disabled. */
     }
   }
+  function updateActions() {
+    const state = getState(active);
+    const puzzleMoves = state && moves.get(key(active));
+    const actions = [undoButton, redoButton, resetButton];
+    const focused = actions.find((button) => button === document.activeElement);
+    undoButton.disabled = !puzzleMoves?.canUndo;
+    redoButton.disabled = !puzzleMoves?.canRedo;
+    resetButton.disabled = !state || state.values === state.puzzle;
+    // A disabled button drops keyboard focus: hand it to a neighbouring action.
+    if (focused?.disabled) (undoButton.disabled ? redoButton : undoButton).focus();
+  }
+  function applyValues(state: PuzzleState, values: string) {
+    grid.querySelectorAll<HTMLInputElement>("input").forEach((cell, index) => {
+      if (values[index] === state.values[index]) return;
+      cell.value = values[index] === "-" ? "" : values[index];
+      cell.classList.remove("incorrect");
+      cell.removeAttribute("aria-invalid");
+    });
+    state.values = values;
+    state.dirty = true;
+    draft(state);
+    status.textContent = idleStatus;
+    saveStatus.textContent = "Sauvegarde en attente…";
+    updateActions();
+    if (saveTimer) clearTimeout(saveTimer);
+    const difficulty = active;
+    const id = state.id;
+    saveTimer = setTimeout(() => void save(difficulty, id), 350);
+  }
+  function edit(state: PuzzleState, values: string) {
+    const puzzleMoves = moves.get(key(active)) ?? new MoveHistory();
+    moves.set(key(active), puzzleMoves);
+    if (puzzleMoves.record(state.values, values)) applyValues(state, values);
+  }
+  function travel(direction: "undo" | "redo") {
+    const state = getState(active);
+    if (!state) return;
+    const values = moves.get(key(active))?.[direction](state.values);
+    if (values !== undefined) applyValues(state, values);
+  }
+  /** Save status and retry button, always those of the puzzle on screen. */
+  function renderSaveStatus() {
+    const state = getState(active);
+    const hasFailed = failed.has(key(active));
+    retryButton.hidden = !hasFailed;
+    if (hasFailed)
+      saveStatus.textContent = state
+        ? "Hors connexion : réponses conservées ici, sauvegarde serveur en attente."
+        : "Ta grille n’a pas pu charger. Vérifie ta connexion et réessaie.";
+    else if (!state) saveStatus.textContent = "Chargement de ta grille…";
+    else if (state.saving) saveStatus.textContent = "Sauvegarde en cours…";
+    else
+      saveStatus.textContent = state.dirty ? "Sauvegarde en attente…" : "Progression sauvegardée";
+  }
   function render() {
     const state = getState(active);
+    const focusedCell = grid.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement).dataset.cell
+      : undefined;
     container.querySelector("#sudoku-title")!.textContent =
       state?.title ?? (active === "easy" ? "Au calme" : "Le défi");
     description.textContent = state?.description ?? "";
@@ -201,7 +285,8 @@ export function setupSudokus(container: HTMLElement, userId: string) {
         button.setAttribute("aria-pressed", String(button.dataset.puzzle === active)),
       );
     checkButton.disabled = !state;
-    resetButton.disabled = !state;
+    updateActions();
+    renderSaveStatus();
     if (!state) {
       grid.innerHTML = "";
       return;
@@ -211,10 +296,11 @@ export function setupSudokus(container: HTMLElement, userId: string) {
       .map((clue, index) => {
         const row = Math.floor(index / 9);
         const column = index % 9;
-        return `<input class="sudoku-cell ${clue !== "-" ? "given" : ""} ${column === 2 || column === 5 ? "box-right" : ""} ${row === 2 || row === 5 ? "box-bottom" : ""}" type="text" inputmode="numeric" maxlength="1" autocomplete="off" spellcheck="false" aria-label="Ligne ${row + 1}, colonne ${column + 1}${clue !== "-" ? `, chiffre donné : ${clue}` : ""}" data-cell="${index}" value="${state.values[index] === "-" ? "" : state.values[index]}" ${clue !== "-" ? "readonly" : ""} />`;
+        return `<input class="sudoku-cell ${clue !== "-" ? "given" : ""} ${column === 2 || column === 5 ? "box-right" : ""} ${row === 2 || row === 5 ? "box-bottom" : ""}" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Ligne ${row + 1}, colonne ${column + 1}${clue !== "-" ? `, chiffre donné : ${clue}` : ""}" data-cell="${index}" value="${state.values[index] === "-" ? "" : state.values[index]}" ${clue !== "-" ? "readonly" : ""} />`;
       })
       .join("");
-    saveStatus.textContent = state.dirty ? "Sauvegarde en attente…" : "Progression sauvegardée";
+    if (focusedCell !== undefined)
+      grid.querySelector<HTMLInputElement>(`[data-cell="${focusedCell}"]`)?.focus();
   }
   async function load(difficulty: Difficulty) {
     const id = selected.get(difficulty) ?? "original";
@@ -222,10 +308,11 @@ export function setupSudokus(container: HTMLElement, userId: string) {
       render();
       return;
     }
-    if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
-      saveStatus.textContent = "Chargement de ta grille…";
-      retryButton.hidden = true;
-    }
+    return once(key(difficulty, id), () => fetchPuzzle(difficulty, id));
+  }
+  async function fetchPuzzle(difficulty: Difficulty, id: string) {
+    failed.delete(key(difficulty, id));
+    renderSaveStatus();
     try {
       const response = await fetch(url(difficulty, id), { headers, signal: lifetime.signal });
       if (!response.ok) throw new Error("Ta grille n’a pas pu charger. Réessaie dans un instant.");
@@ -240,8 +327,7 @@ export function setupSudokus(container: HTMLElement, userId: string) {
           previous?.dirty &&
           previous.puzzle === state.puzzle &&
           previous.revision === state.revision &&
-          typeof previous.values === "string" &&
-          previous.values.length === 81
+          isValidDraftValues(state.puzzle, previous.values)
         ) {
           state.values = previous.values;
           state.dirty = true;
@@ -249,26 +335,26 @@ export function setupSudokus(container: HTMLElement, userId: string) {
       } catch {
         /* A stale local draft must not prevent loading the server copy. */
       }
-      if (disposed) return;
+      if (disposed || states.has(key(difficulty, id))) return;
       states.set(key(difficulty, id), state);
       if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
         render();
-        status.textContent = "Ta progression te suit sur tous tes appareils.";
+        status.textContent = idleStatus;
       }
       if (state.dirty) void save(difficulty, id);
     } catch {
-      if (active === difficulty && !disposed) {
-        saveStatus.textContent = "Ta grille n’a pas pu charger. Vérifie ta connexion et réessaie.";
-        retryButton.hidden = false;
-      }
+      if (disposed || states.has(key(difficulty, id))) return;
+      failed.add(key(difficulty, id));
+      renderSaveStatus();
     }
   }
   async function save(difficulty: Difficulty, id = selected.get(difficulty) ?? "original") {
     const state = states.get(key(difficulty, id));
     if (disposed || !state || !state.dirty || state.saving) return;
     state.saving = true;
+    failed.delete(key(difficulty, id));
     const sentValues = state.values;
-    if (active === difficulty) saveStatus.textContent = "Sauvegarde en cours…";
+    renderSaveStatus();
     try {
       const response = await fetch(url(difficulty, id), {
         method: "PUT",
@@ -286,6 +372,7 @@ export function setupSudokus(container: HTMLElement, userId: string) {
         state.revision = result.revision;
         state.dirty = false;
         draft(state);
+        moves.get(key(difficulty, id))?.clear();
         if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
           render();
           status.textContent =
@@ -296,64 +383,66 @@ export function setupSudokus(container: HTMLElement, userId: string) {
         state.revision = result.revision;
         state.dirty = state.values !== sentValues;
         draft(state);
-        if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
-          saveStatus.textContent = state.dirty ? "Sauvegarde en cours…" : "Progression sauvegardée";
-          retryButton.hidden = true;
-        }
       }
     } catch {
-      if (active === difficulty && (selected.get(difficulty) ?? "original") === id) {
-        saveStatus.textContent =
-          "Hors connexion : réponses conservées ici, sauvegarde serveur en attente.";
-        retryButton.hidden = false;
-      }
+      failed.add(key(difficulty, id));
       state.saving = false;
+      renderSaveStatus();
       return;
     }
     state.saving = false;
+    renderSaveStatus();
     if (state.dirty) void save(difficulty, id);
   }
   grid.addEventListener("input", (event) => {
     const input = event.target as HTMLInputElement;
     const state = getState(active)!;
-    const value =
-      input.value.split("").findLast((character) => "123456789".includes(character)) ?? "";
+    const index = Number(input.dataset.cell);
+    const previous = state.values[index] === "-" ? "" : state.values[index];
+    // `data` is what was just typed, so it replaces a filled digit wherever the caret is.
+    const { data } = event as InputEvent;
+    const digit = (data ?? input.value)
+      .split("")
+      .findLast((character) => "123456789".includes(character));
+    const value = digit ?? (data ? previous : "");
     input.value = value;
-    const values = state.values.split("");
-    values[Number(input.dataset.cell)] = value || "-";
-    state.values = values.join("");
-    state.dirty = true;
-    draft(state);
-    input.classList.remove("incorrect");
-    input.removeAttribute("aria-invalid");
-    saveStatus.textContent = "Sauvegarde en attente…";
-    if (saveTimer) clearTimeout(saveTimer);
-    const difficulty = active;
-    const id = state.id;
-    saveTimer = setTimeout(() => void save(difficulty, id), 350);
+    edit(state, state.values.slice(0, index) + (value || "-") + state.values.slice(index + 1));
   });
   grid.addEventListener("keydown", (event) => {
     const input = event.target as HTMLInputElement;
-    const moves: Record<string, number> = {
-      ArrowUp: -9,
-      ArrowDown: 9,
-      ArrowLeft: -1,
-      ArrowRight: 1,
-    };
-    const move = moves[event.key];
-    if (move !== undefined) {
+    const shortcut = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && shortcut === "z") {
       event.preventDefault();
-      grid
-        .querySelector<HTMLInputElement>(
-          `[data-cell="${Math.max(0, Math.min(80, Number(input.dataset.cell) + move))}"]`,
-        )
-        ?.focus();
+      travel(event.shiftKey ? "redo" : "undo");
+      return;
+    }
+    if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && shortcut === "y") {
+      event.preventDefault();
+      travel("redo");
+      return;
+    }
+    const arrows: Record<string, [number, number]> = {
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+    };
+    const arrow = arrows[event.key];
+    if (arrow) {
+      event.preventDefault();
+      const index = Number(input.dataset.cell);
+      const row = Math.max(0, Math.min(8, Math.floor(index / 9) + arrow[0]));
+      const column = Math.max(0, Math.min(8, (index % 9) + arrow[1]));
+      grid.querySelector<HTMLInputElement>(`[data-cell="${row * 9 + column}"]`)?.focus();
     }
   });
+  undoButton.addEventListener("click", () => travel("undo"));
+  redoButton.addEventListener("click", () => travel("redo"));
   container.querySelectorAll<HTMLButtonElement>("[data-puzzle]").forEach((button) =>
     button.addEventListener("click", () => {
       void save(active);
       active = button.dataset.puzzle as Difficulty;
+      status.textContent = idleStatus;
       render();
       void openDifficulty(active);
     }),
@@ -364,6 +453,8 @@ export function setupSudokus(container: HTMLElement, userId: string) {
     const id = state.id;
     const checkedValues = state.values;
     checkButton.disabled = true;
+    const stale = () =>
+      active !== difficulty || getState(active)?.id !== id || state.values !== checkedValues;
     try {
       const response = await fetch(url(difficulty, id, "/check"), {
         method: "POST",
@@ -377,8 +468,7 @@ export function setupSudokus(container: HTMLElement, userId: string) {
         error?: string;
       };
       if (!response.ok) throw new Error(result.error || "La vérification n’a pas fonctionné.");
-      if (active !== difficulty || getState(active)?.id !== id || state.values !== checkedValues)
-        return;
+      if (stale()) return;
       grid.querySelectorAll<HTMLInputElement>("input").forEach((input, index) => {
         const incorrect = (result.incorrect as number[]).includes(index);
         input.classList.toggle("incorrect", incorrect);
@@ -392,18 +482,17 @@ export function setupSudokus(container: HTMLElement, userId: string) {
           ? "Bravo, MJ! Grille réussie. Une petite victoire à célébrer! 🎉"
           : `Tout est bon jusqu’ici! Il reste ${result.remaining} cases.`;
     } catch {
-      status.textContent =
-        "La vérification est momentanément indisponible. Tes réponses sont conservées.";
+      if (!stale())
+        status.textContent =
+          "La vérification est momentanément indisponible. Tes réponses sont conservées.";
     } finally {
       checkButton.disabled = !getState(active);
     }
   });
   resetButton.addEventListener("click", () => {
     const state = getState(active)!;
-    state.values = state.puzzle;
-    state.dirty = true;
-    draft(state);
-    render();
+    if (!window.confirm("Effacer toutes tes réponses pour cette grille?")) return;
+    edit(state, state.puzzle);
     status.textContent = "Tes réponses sont effacées. On repart du bon pied!";
     void save(active);
   });

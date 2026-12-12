@@ -11,6 +11,7 @@ import { setupCheckers } from "./checkers";
 import { setupMontageVoice } from "./montage-voice";
 import { setupCampingGame } from "./camping-game";
 import { setupBirthdayGuest } from "./birthday-guest";
+import { setupRestaurant } from "./restaurant";
 
 const bookingUrl = "https://booking.libroreserve.com/3ac4e26121c2ae/QC017480123999/seat";
 
@@ -101,7 +102,7 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
     <section id="cadeaux" class="gifts-section section-pad" aria-labelledby="gifts-heading"><div class="wrap"><div class="section-heading"><div><p class="eyebrow">SOUS LE SAPIN DU CAMPEUR</p><h2 id="gifts-heading">Deux cadeaux.<br /><em>Du temps pour toi.</em></h2></div><span class="gift-doodle" aria-hidden="true">🎁</span></div>
       <article class="gift restaurant"><div class="gift-art saison-art"><div id="etienne-video" data-poster="/animations/etienne-degustation.webp"></div></div><div class="gift-copy"><p class="eyebrow">PREMIER CADEAU</p><h3>Je t’invite<br />chez <em>Saison.</em></h3><p>Un bon repas, du temps pour jaser et le plaisir de se retrouver. Choisis la date qui te fait plaisir. Yan recevra ta demande et s’occupera de la réservation et du paiement.</p><p class="location">1380, chemin Sainte-Foy, Québec</p><form class="restaurant-form" id="restaurant-form">
 <label class="full">Ton prénom<input name="name" autocomplete="given-name" value="MJ" maxlength="80" required /></label>
-<label>La date souhaitée<input name="date" type="date" required /></label><label>L’heure souhaitée<input name="time" type="time" value="18:30" required /></label>
+<label>La date souhaitée<input name="date" type="date" required /></label><label>L’heure souhaitée<input name="time" type="time" value="18:30" required /><small>Heure de Québec</small></label>
 <label class="full">Un petit mot? <span class="small-note">(facultatif)</span><textarea name="message" rows="2" maxlength="1000" placeholder="Une préférence, une occasion à souligner…"></textarea></label>
 <button class="button green full" type="submit">Envoyer ma date à Yan</button><p class="form-status" id="restaurant-status" role="status" aria-live="polite"></p></form>
 <p class="small-note">Aucun paiement à faire ici. Yan te confirmera la réservation; l’envoi de la demande ne réserve pas encore de table.</p><a class="secondary-booking" href="${bookingUrl}" target="_blank" rel="noopener noreferrer">Voir les disponibilités chez Saison</a></div></article>
@@ -294,9 +295,11 @@ let cleanupSudoku: (() => void) | undefined;
 let cleanupChat: (() => void) | undefined;
 let cleanupVideo: (() => void) | undefined;
 let activeUserId: string | undefined;
+const restaurant = setupRestaurant(document.querySelector<HTMLFormElement>("#restaurant-form")!);
 setupAuthUI({
   onSessionChange(user) {
     if (activeUserId === user?.id) return;
+    restaurant.reset();
     cleanupSudoku?.();
     cleanupChat?.();
     cleanupVideo?.();
@@ -329,65 +332,4 @@ setupAuthUI({
       film.pause();
     }
   },
-});
-
-const restaurantForm = document.querySelector<HTMLFormElement>("#restaurant-form")!;
-const dateInput = restaurantForm.elements.namedItem("date") as HTMLInputElement;
-const todayInQuebec = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Toronto",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-}).format(new Date());
-dateInput.min = todayInQuebec;
-let requestId = crypto.randomUUID();
-restaurantForm.addEventListener("input", () => {
-  requestId = crypto.randomUUID();
-});
-restaurantForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!getCurrentUser()) {
-    openLogin();
-    return;
-  }
-  const submit = restaurantForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
-  const status = document.querySelector<HTMLParagraphElement>("#restaurant-status")!;
-  const data = new FormData(restaurantForm);
-  submit.disabled = true;
-  submit.textContent = "Envoi en cours…";
-  status.textContent = "";
-  try {
-    const response = await fetch("/api/restaurant-request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: data.get("name"),
-        date: data.get("date"),
-        time: data.get("time"),
-        message: data.get("message"),
-        requestId,
-      }),
-    });
-    const result = (await response.json()) as { error?: string; status?: string; message?: string };
-    if (!response.ok)
-      throw new Error(result.error || "L’envoi n’a pas fonctionné. Réessaie dans un instant.");
-    if (result.status !== "sent") {
-      status.textContent =
-        result.message ||
-        "Ta demande est enregistrée, mais l’envoi du courriel n’est pas encore confirmé. Ne renvoie pas une nouvelle demande.";
-      submit.textContent = "Vérifier l’envoi";
-      return;
-    }
-    status.textContent =
-      "Ta demande a été envoyée à Yan! Il te confirmera la réservation. Tu n’as rien à payer ici.";
-    submit.textContent = "Demande envoyée";
-  } catch (error) {
-    status.textContent =
-      error instanceof Error
-        ? error.message
-        : "L’envoi n’a pas fonctionné. Réessaie dans un instant.";
-    submit.textContent = "Réessayer l’envoi";
-  } finally {
-    submit.disabled = false;
-  }
 });

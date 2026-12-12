@@ -1,3 +1,5 @@
+import { restaurantTimeError } from "../shared/restaurant";
+import { isGrid, preservesClues } from "../shared/sudoku";
 import { pushRoutes } from "../server/push-routes";
 import type { RateLimit } from "@cloudflare/workers-types";
 import type { CloudBindings } from "void";
@@ -21,11 +23,7 @@ export type AppBindings = CloudBindings;
 const difficultySchema = z.enum(["easy", "medium"]);
 export const valuesSchema = z
   .string()
-  .length(81)
-  .refine(
-    (value) => value.split("").every((character) => "-123456789".includes(character)),
-    "La grille doit contenir seulement des chiffres de 1 à 9 et des cases vides.",
-  );
+  .refine(isGrid, "La grille doit contenir seulement des chiffres de 1 à 9 et des cases vides.");
 const saveSchema = z.object({ values: valuesSchema, revision: z.number().int().min(0) });
 const checkSchema = z.object({ values: valuesSchema });
 export const restaurantSchema = z
@@ -37,26 +35,6 @@ export const restaurantSchema = z
     message: z.string().trim().max(1500).default(""),
   })
   .strict();
-
-export function quebecDate(now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Toronto",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
-
-export function restaurantDateAllowed(date: string, now = new Date()) {
-  if (!z.iso.date().safeParse(date).success) return false;
-  const today = quebecDate(now);
-  const latest = `${Number(today.slice(0, 4)) + 2}${today.slice(4)}`;
-  return date >= today && date <= latest;
-}
-
-export function preservesClues(puzzle: string, values: string) {
-  return puzzle.split("").every((clue, index) => clue === "-" || values[index] === clue);
-}
 
 export function checkProgress(solution: string, values: string) {
   const incorrect: number[] = [];
@@ -169,7 +147,7 @@ app.post("/api/boomer-voice", async (context) => {
 
 app.post("/api/restaurant-request", async (context) => {
   const parsed = restaurantSchema.safeParse(await context.req.json().catch(() => null));
-  if (!parsed.success || !restaurantDateAllowed(parsed.data.date)) {
+  if (!parsed.success) {
     return context.json(
       {
         error:
@@ -207,6 +185,9 @@ app.post("/api/restaurant-request", async (context) => {
       202,
     );
   }
+  // A retry can still retrieve the original result after the requested time passes.
+  const timingError = restaurantTimeError(data.date, data.time);
+  if (timingError) return context.json({ error: timingError }, 400);
   const rate = await (context.env.RATE_LIMITER as RateLimit).limit({
     key: `restaurant:${getUser()!.id}`,
   });

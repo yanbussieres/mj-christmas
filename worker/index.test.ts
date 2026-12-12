@@ -1,13 +1,8 @@
+import { sendEmail } from "void/email";
+import { preservesClues } from "../shared/sudoku";
+import { restaurantTimeError, restaurantWindow } from "../shared/restaurant";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import app, {
-  checkProgress,
-  preservesClues,
-  quebecDate,
-  restaurantDateAllowed,
-  restaurantEmail,
-  restaurantSchema,
-  valuesSchema,
-} from "./index";
+import app, { checkProgress, restaurantEmail, restaurantSchema, valuesSchema } from "./index";
 
 const auth = vi.hoisted(() => ({
   user: { id: "mj-account", email: "mariejade.b@hotmail.com", name: "MJ" } as {
@@ -17,7 +12,10 @@ const auth = vi.hoisted(() => ({
   } | null,
 }));
 vi.mock("void/auth", () => ({ getUser: () => auth.user }));
-vi.mock("void/db", () => ({ db: {} }));
+const existingRequest = vi.hoisted(() => vi.fn());
+vi.mock("void/db", () => ({
+  db: { select: () => ({ from: () => ({ where: () => ({ get: existingRequest }) }) }) },
+}));
 vi.mock("void/email", () => ({ sendEmail: vi.fn() }));
 vi.mock("void/env", () => ({
   env: { OWNER_EMAIL: "yan.buss22@gmail.com", MJ_EMAIL: "mariejade.b@hotmail.com" },
@@ -29,19 +27,56 @@ beforeEach(() => {
 const requestId = "69af7593-23ad-4c27-b235-8a39a85b10d2";
 
 describe("restaurant requests", () => {
-  it("uses Québec's date instead of UTC around midnight", () => {
-    expect(quebecDate(new Date("2026-12-03T02:00:00Z"))).toBe("2026-12-02");
-    expect(restaurantDateAllowed("2026-12-02", new Date("2026-12-03T02:00:00Z"))).toBe(true);
-    expect(restaurantDateAllowed("2026-12-01", new Date("2026-12-03T02:00:00Z"))).toBe(false);
+  it("uses Québec wall time, including summer time and the change of date", () => {
+    const now = new Date("2026-12-03T02:00:59Z");
+    expect(restaurantWindow(now)).toEqual({
+      today: "2026-12-02",
+      latest: "2028-12-02",
+      time: "21:00",
+    });
+    expect(restaurantTimeError("2026-12-02", "20:59", now)).toBeTruthy();
+    expect(restaurantTimeError("2026-12-02", "21:00", now)).toBeTruthy();
+    expect(restaurantTimeError("2026-12-02", "21:01", now)).toBe("");
+    expect(restaurantTimeError("2026-12-03", "00:00", now)).toBe("");
+    expect(restaurantWindow(new Date("2026-07-01T04:00:00Z")).time).toBe("00:00");
   });
-  it("rejects impossible dates and dates more than two years away", () => {
-    expect(restaurantDateAllowed("2027-02-29", new Date("2026-12-02T16:00:00Z"))).toBe(false);
-    expect(restaurantDateAllowed("2028-12-03", new Date("2026-12-02T16:00:00Z"))).toBe(false);
-    expect(restaurantDateAllowed("2028-02-29", new Date("2026-12-02T16:00:00Z"))).toBe(true);
+  it("enforces the inclusive two-year range even from leap day", () => {
+    const now = new Date("2026-12-02T16:00:00Z");
+    expect(restaurantTimeError("2026-12-01", "18:30", now)).toBeTruthy();
+    expect(restaurantTimeError("2028-12-03", "18:30", now)).toBeTruthy();
+    expect(restaurantTimeError("2028-12-02", "18:30", now)).toBe("");
+    expect(restaurantTimeError("2028-02-29", "18:30", now)).toBe("");
+    expect(restaurantWindow(new Date("2028-02-29T12:00:00Z")).latest).toBe("2030-02-28");
+  });
+  it("rejects a past time for a new request but can still confirm a previous send", async () => {
+    const data = { requestId, name: "MJ", date: "2026-12-02", time: "18:30", message: "" };
+    const body = JSON.stringify(data);
+    const submit = () =>
+      app.request("/api/restaurant-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-02T23:31:00Z"));
+      existingRequest.mockResolvedValueOnce(undefined);
+      const rejected = await submit();
+      expect(rejected.status).toBe(400);
+      expect(await rejected.json()).toMatchObject({ error: expect.stringContaining("Québec") });
+      existingRequest.mockResolvedValueOnce({ payload: body, status: "sent" });
+      const confirmed = await submit();
+      expect(confirmed.status).toBe(200);
+      expect(await confirmed.json()).toMatchObject({ status: "sent", requestId });
+      expect(sendEmail).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("validates times and does not allow client-specified recipients", () => {
     const data = { requestId, name: "MJ", date: "2027-01-15", time: "18:30", message: "" };
     expect(restaurantSchema.safeParse(data).success).toBe(true);
+    expect(restaurantSchema.safeParse({ ...data, date: "2027-02-29" }).success).toBe(false);
     expect(restaurantSchema.safeParse({ ...data, time: "25:00" }).success).toBe(false);
     expect(restaurantSchema.safeParse({ ...data, to: "someone@example.com" }).success).toBe(false);
   });

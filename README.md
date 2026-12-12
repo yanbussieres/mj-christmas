@@ -39,7 +39,9 @@ Générer les migrations avec `vpx void db generate`, examiner les fichiers `db/
 
 Les secrets de production sont fournis par `cf`, jamais dans le dépôt. `ACCOUNT_SETUP_TOKEN` est temporaire : retirer ce secret après la création des deux comptes et l’envoi de leurs liens de configuration. Les courriels utilisent `cadeaux@camping.christmas`.
 
-La demande de restaurant envoie une date souhaitée à Yan; elle ne confirme pas une réservation. Yan s’occupe de réserver et de payer. Le certificat original La Revanche reste privé.
+La demande de restaurant envoie une date souhaitée à Yan. Il s’occupe de réserver et de payer. Le formulaire et le serveur vérifient que l’heure est à venir au Québec et que la date est dans les deux prochaines années. Si l’envoi reste incertain, réessayer dans le même formulaire sans le modifier conserve la référence de la demande et évite un deuxième courriel. La confirmation d’envoi ne réserve pas la table. Le certificat original La Revanche reste privé.
+
+Chaque sudoku garde les 100 derniers coups en mémoire jusqu’au rechargement ou à la déconnexion. Dans la grille, Ctrl ou ⌘ avec Z annule un coup. Ajouter Maj le rétablit. Les boutons « Annuler » et « Rétablir » font la même chose. Effacer les réponses demande confirmation et s’annule en un seul coup. Les réponses restent sauvegardées indépendamment de cet historique.
 
 Les originaux `photo-mj/` sont ignorés; `public/photos` contient les sélections optimisées sans métadonnées EXIF. L’écran de connexion protège les fonctions privées, pas l’accès direct aux photos publiques.
 
