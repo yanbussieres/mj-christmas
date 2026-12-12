@@ -145,3 +145,10 @@ La jasette garde sa zone d’envoi accessible sur mobile, range les voix dans un
 conserve la position de lecture lors des reconnexions et se ferme lorsqu’on ouvre les dames.
 Les envois, coups et notifications de vérification utilisent des événements simulés en navigateur,
 sans ajouter de messages ni déplacer de pions dans la vraie partie.
+
+### Vérifications sur mobile
+
+- Dans WebKit et Chromium, recharger l’accueil à 320, 375 et 430 pixels de large. Le montage doit jouer sans avertissement `ResizeObserver`, sans défilement horizontal et sans masquer la connexion.
+- Une fois connecté, tourner le téléphone avec la jasette ouverte. Le clavier doit rester fermé jusqu’à ce qu’on touche le champ. Avec le clavier ouvert, vérifier que le champ, « Envoyer » et la croix restent accessibles, même en paysage.
+- Dans une longue conversation, vérifier la rotation au dernier message, puis en lisant plus haut. Le dernier message doit rester visible dans le premier cas. Dans le second, la jasette doit conserver la position de lecture.
+- Afficher les deux badges en même temps sur un petit écran. Vérifier que chaque bulle reste accessible, puis essayer la navigation dans les photos, le formulaire du restaurant et les commandes du sudoku.

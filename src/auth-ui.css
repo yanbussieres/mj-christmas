@@ -201,6 +201,17 @@
     padding: 42px 22px 26px;
   }
 }
+@media (pointer: coarse), (max-width: 760px) {
+  #auth-dialog .auth-close {
+    width: 44px;
+    height: 44px;
+    top: 6px;
+    right: 6px;
+  }
+  .auth-welcome-enter {
+    min-height: 48px;
+  }
+}
 
 html.auth-locked {
   overflow: hidden;
@@ -213,7 +224,8 @@ html.auth-locked #app[inert] {
   inset: 0;
   z-index: 1000;
   min-height: 100dvh;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: #123c30;
   color: #fff8e9;
   isolation: isolate;
@@ -278,13 +290,18 @@ html.auth-locked #app[inert] {
 }
 .auth-welcome-layout {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  /* minmax(0, …) keeps the player's intrinsic width from sizing the tracks. */
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   align-items: center;
   gap: 70px;
   min-height: calc(100dvh - 180px);
   max-width: 1320px;
   margin: 0 auto;
   padding: 30px 50px 70px;
+}
+.auth-welcome-copy,
+.auth-welcome-movie {
+  min-width: 0;
 }
 .auth-welcome-eyebrow {
   color: #e7b85b;
@@ -354,8 +371,12 @@ html.auth-locked #app[inert] {
 .auth-welcome-movie hyperframes-player {
   display: block;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   aspect-ratio: 3.2;
   overflow: hidden;
+  /* Its 1920px composition must not size the card: the width comes from the layout only. */
+  contain: inline-size;
 }
 .auth-welcome-guests {
   display: grid;
@@ -498,7 +519,7 @@ html.auth-locked #app[inert] {
 }
 @media (max-width: 850px) {
   .auth-welcome-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 75px;
     padding: 30px 30px 60px;
     max-width: 600px;
@@ -531,5 +552,28 @@ html.auth-locked #app[inert] {
   }
   .auth-welcome-movie > p {
     font-size: 17px;
+  }
+}
+@media (max-width: 600px) {
+  .auth-welcome-sticker {
+    right: 0;
+    top: -52px;
+    width: 98px;
+    height: 98px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 360px) {
+  #auth-welcome-title {
+    font-size: clamp(40px, 15vw, 52px);
+    overflow-wrap: anywhere;
+  }
+  .auth-welcome-layout {
+    gap: 64px;
+    padding-inline: 20px;
+  }
+  .auth-welcome-guests {
+    gap: 6px;
+    padding-inline: 0;
   }
 }

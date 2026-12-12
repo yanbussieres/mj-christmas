@@ -1111,6 +1111,24 @@ hyperframes-player {
     max-width: 750px;
   }
 }
+/* Mid-size phones in landscape (768-960px): brand, account and radio on one row, links below. */
+@media (max-width: 960px) {
+  .site-header {
+    height: auto;
+    min-height: 105px;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    padding-block: 14px;
+  }
+  .site-header nav {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    gap: 25px;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+}
 @media (max-width: 760px) {
   .wrap {
     width: calc(100% - 38px);
@@ -1932,4 +1950,84 @@ hyperframes-player {
 .header-radio-panel p {
   font-size: 0.8rem;
   margin-block: 8px;
+}
+
+/* Touch and small screens: 44px targets, no iOS zoom on focus, room for the launchers. */
+@media (pointer: coarse), (max-width: 760px) {
+  .button,
+  .text-button,
+  .sudoku-tabs button,
+  .sudoku-library button,
+  .photo-controls button,
+  .chat-panel-bar button,
+  .chat-bubble {
+    min-height: 44px;
+  }
+  .site-header nav a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .site-header nav a {
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+  .dialog-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .chat-panel-bar button {
+    min-width: 44px;
+  }
+  .restaurant-form input,
+  .restaurant-form textarea,
+  .sudoku-library select {
+    font-size: max(16px, 1rem);
+  }
+  .restaurant-form input,
+  .sudoku-library select {
+    min-height: 44px;
+  }
+  .restaurant-form label {
+    min-width: 0;
+  }
+  /* Native date and time pickers have their own minimum width unless told otherwise. */
+  .restaurant-form input[type="date"],
+  .restaurant-form input[type="time"] {
+    max-width: 100%;
+  }
+  .restaurant-form input::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
+  }
+  /* Keep a focused field out from under the corner launchers. */
+  html {
+    scroll-padding-bottom: 96px;
+  }
+  .restaurant-form :is(input, textarea, button),
+  .sudoku-cell,
+  .sudoku-tabs button,
+  .sudoku-actions > *,
+  .sudoku-library > * {
+    scroll-margin-bottom: 96px;
+  }
+}
+@media (max-width: 760px) {
+  .footer {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 480px) {
+  .site-header nav {
+    flex-wrap: wrap;
+    gap: 0 14px;
+  }
+  /* Two launchers, each with a badge, must not run into each other at 320px. */
+  .chat-bubble {
+    max-width: calc(50vw - 20px);
+  }
+}
+@media (max-width: 400px) {
+  .restaurant-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

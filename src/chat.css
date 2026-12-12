@@ -300,15 +300,127 @@
   max-height: 120px;
   overflow-y: auto;
 }
+.chat-panel {
+  overscroll-behavior: contain;
+}
+/*
+ * Small, short and touch screens: the panel is placed inside the visual viewport.
+ * main.ts publishes --chat-vv-top and --chat-vv-height while it is open; 0 and dvh
+ * are the fallbacks.
+ */
+@media (max-width: 600px), (max-height: 600px), (pointer: coarse) {
+  .chat-panel {
+    /* Space kept under the panel for the launcher. */
+    --chat-reserve: calc(max(12px, env(safe-area-inset-bottom)) + 54px);
+    --chat-edge: 8px;
+    --chat-lift: max(var(--chat-edge), var(--chat-reserve));
+    --chat-height: min(
+      760px,
+      calc(var(--chat-vv-height, 100dvh) - var(--chat-lift) - var(--chat-edge))
+    );
+    position: fixed;
+    container: chat-panel / size;
+    top: calc(
+      var(--chat-vv-top, 0px) + var(--chat-vv-height, 100dvh) - var(--chat-lift) -
+        var(--chat-height)
+    );
+    bottom: auto;
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    width: min(430px, calc(100vw - 24px));
+    height: var(--chat-height);
+    max-height: none;
+  }
+  .chat-dock[data-keyboard="true"] .chat-panel {
+    --chat-reserve: 4px;
+    --chat-edge: 4px;
+  }
+  .chat-dock[data-keyboard="true"] .chat-panel .activity-settings,
+  .chat-dock[data-keyboard="true"] .chat-voice-settings {
+    display: none;
+  }
+  .chat-dock .chat-messages {
+    min-height: 48px;
+  }
+  .chat-dock[data-keyboard="true"] .chat-messages {
+    min-height: 28px;
+  }
+}
 @media (max-height: 600px) {
+  .chat-panel {
+    --chat-reserve: max(8px, env(safe-area-inset-bottom));
+  }
+}
+@container chat-panel (max-height: 540px) {
   .chat-dock .chat-heading,
   .chat-dock .chat-chef-disclosure,
   .chat-panel .activity-settings small {
     display: none;
   }
-  .chat-panel {
-    bottom: 60px;
-    max-height: calc(100dvh - 70px);
-    height: calc(100dvh - 70px);
+  .chat-panel .chat-panel-bar {
+    padding: 0 6px 0 14px;
+    min-height: 44px;
+  }
+  .chat-panel .activity-settings {
+    padding: 0 12px;
+  }
+  .chat-dock .chat-voice-settings {
+    /* Gives way (and scrolls) so the composer is never clipped. */
+    flex: 0 1 auto;
+    min-height: 36px;
+    padding: 0 14px;
+  }
+  .chat-dock .chat-voice-settings summary {
+    padding-block: 8px;
+  }
+  .chat-dock .chat-chef-jobs {
+    min-height: 0;
+    max-height: 60px;
+    overflow-y: auto;
+  }
+  /* Textarea and send button share a row; the rest of the form scrolls underneath. */
+  .chat-dock .chat-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    align-items: end;
+    align-content: start;
+    flex: 0 1 auto;
+    min-height: 68px;
+    max-height: 55%;
+    padding: 8px 12px;
+  }
+  .chat-dock[data-keyboard="true"] .chat-form {
+    min-height: 64px;
+    max-height: max(64px, 40%);
+    padding-block: 6px;
+  }
+  .chat-dock .chat-form > * {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .chat-dock .chat-form textarea {
+    grid-column: 1;
+    height: 52px;
+    min-height: 44px;
+    resize: none;
+  }
+  .chat-dock .chat-form > div {
+    grid-column: 2;
+  }
+}
+/* Touch and small screens: no iOS zoom on focus, 44px targets. */
+@media (pointer: coarse), (max-width: 900px) {
+  .chat-dock .chat-form textarea,
+  .chat-voice-choice {
+    font-size: max(16px, 1rem);
+  }
+  .chat-voice-choice,
+  .chat-voice label,
+  .chat-voice button,
+  .chat-invite-chef,
+  .chat-chef-jobs button,
+  .chat-panel .activity-settings button {
+    min-height: 44px;
   }
 }

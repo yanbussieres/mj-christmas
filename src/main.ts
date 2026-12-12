@@ -130,15 +130,80 @@ const chatDock = document.querySelector<HTMLElement>("#jasette")!;
 const chatPanel = document.querySelector<HTMLElement>("#chat-panel")!;
 const chatToggle = document.querySelector<HTMLButtonElement>("#chat-toggle")!;
 const checkersPanel = document.querySelector<HTMLElement>("#checkers-panel")!;
+const smallTouchScreen = window.matchMedia(
+  "(pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 600px)",
+);
+let stopChatViewport: (() => void) | undefined;
+let chatScroll: { list: HTMLOListElement; top: number; atBottom: boolean } | undefined;
+const isAtBottom = (list: HTMLElement) =>
+  list.scrollHeight - list.scrollTop - list.clientHeight < 100;
+// Keeps the open chat inside the visible area, on-screen keyboard included (see chat.css).
+function trackChatViewport(list: HTMLOListElement | null) {
+  const viewport = window.visualViewport;
+  const controller = new AbortController();
+  const { signal } = controller;
+  let frame = 0;
+  let atBottom = !list || isAtBottom(list);
+  // The list size last handled by the observer.
+  let listWidth = list?.clientWidth;
+  let listHeight = list?.clientHeight;
+  // Keep the latest messages in view when the list is resized.
+  const observer = new ResizeObserver(() => {
+    if (!list) return;
+    listWidth = list.clientWidth;
+    listHeight = list.clientHeight;
+    if (atBottom) list.scrollTop = list.scrollHeight;
+  });
+  if (list) {
+    observer.observe(list);
+    list.addEventListener(
+      "scroll",
+      () => {
+        // WebKit can fire scroll during a resize, before the observer runs. That is not the user scrolling.
+        if (list.clientWidth !== listWidth || list.clientHeight !== listHeight) return;
+        atBottom = isAtBottom(list);
+      },
+      { signal, passive: true },
+    );
+  }
+  const clear = () => {
+    chatDock.style.removeProperty("--chat-vv-top");
+    chatDock.style.removeProperty("--chat-vv-height");
+    delete chatDock.dataset.keyboard;
+  };
+  const apply = () => {
+    frame = 0;
+    // Pinch zoom stays native: following a zoomed viewport would cancel it.
+    if (!viewport || viewport.scale > 1.05) {
+      clear();
+      return;
+    }
+    chatDock.style.setProperty("--chat-vv-top", `${viewport.offsetTop}px`);
+    chatDock.style.setProperty("--chat-vv-height", `${viewport.height}px`);
+    chatDock.dataset.keyboard = String(
+      viewport.height < 220 || document.documentElement.clientHeight - viewport.height > 150,
+    );
+  };
+  const schedule = () => {
+    frame ||= requestAnimationFrame(apply);
+  };
+  viewport?.addEventListener("resize", schedule, { signal });
+  viewport?.addEventListener("scroll", schedule, { signal });
+  apply();
+  return () => {
+    controller.abort();
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    clear();
+  };
+}
 const activity = setupActivityNotifications({
   chatButton: chatToggle,
   checkersButton: document.querySelector<HTMLButtonElement>("#dames > button")!,
   isOpen(channel) {
     if (channel === "checkers") return checkersPanel.matches(":popover-open");
     const list = document.querySelector<HTMLOListElement>(".chat-messages");
-    return (
-      !chatPanel.hidden && (!list || list.scrollHeight - list.scrollTop - list.clientHeight < 100)
-    );
+    return !chatPanel.hidden && (!list || isAtBottom(list));
   },
   open(channel) {
     if (channel === "chat") showChat(true);
@@ -147,21 +212,41 @@ const activity = setupActivityNotifications({
 });
 checkersPanel.addEventListener("toggle", () => {
   if (checkersPanel.matches(":popover-open")) {
-    chatPanel.hidden = true;
-    chatToggle.setAttribute("aria-expanded", "false");
+    closeChatPanel();
     activity.markRead("checkers");
   }
 });
+function closeChatPanel() {
+  const list = chatPanel.querySelector<HTMLOListElement>(".chat-messages");
+  // A hidden list loses its scroll position, so remember it while it is still shown.
+  if (list && !chatPanel.hidden)
+    chatScroll = { list, top: list.scrollTop, atBottom: isAtBottom(list) };
+  stopChatViewport?.();
+  stopChatViewport = undefined;
+  chatPanel.hidden = true;
+  chatToggle.setAttribute("aria-expanded", "false");
+}
 function showChat(open: boolean) {
-  chatPanel.hidden = !open;
-  chatToggle.setAttribute("aria-expanded", String(open));
-  if (open) {
-    checkersPanel.hidePopover();
-    const messages = document.querySelector<HTMLOListElement>(".chat-messages");
-    if (messages) messages.scrollTop = messages.scrollHeight;
-    document.querySelector<HTMLTextAreaElement>("#chat-text")?.focus({ preventScroll: true });
-    activity.markRead("chat");
-  } else chatToggle.focus();
+  if (!open) {
+    closeChatPanel();
+    chatToggle.focus();
+    return;
+  }
+  const wasHidden = chatPanel.hidden;
+  chatPanel.hidden = false;
+  chatToggle.setAttribute("aria-expanded", "true");
+  checkersPanel.hidePopover();
+  const list = chatPanel.querySelector<HTMLOListElement>(".chat-messages");
+  if (list) {
+    const saved = wasHidden && chatScroll?.list === list ? chatScroll : undefined;
+    list.scrollTop = saved && !saved.atBottom ? saved.top : list.scrollHeight;
+  }
+  stopChatViewport?.();
+  stopChatViewport = trackChatViewport(list);
+  // Focusing the message box on a small touch screen would pop the keyboard.
+  const target = smallTouchScreen.matches ? "#chat-minimize" : "#chat-text";
+  chatPanel.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  activity.markRead("chat");
 }
 chatToggle.addEventListener("click", () => showChat(Boolean(chatPanel.hidden)));
 document.querySelector("#chat-minimize")!.addEventListener("click", () => showChat(false));
@@ -300,6 +385,8 @@ setupAuthUI({
   onSessionChange(user) {
     if (activeUserId === user?.id) return;
     restaurant.reset();
+    closeChatPanel();
+    chatScroll = undefined;
     cleanupSudoku?.();
     cleanupChat?.();
     cleanupVideo?.();
@@ -308,10 +395,6 @@ setupAuthUI({
     chatDock.hidden = !user;
     document.querySelector<HTMLElement>("#dames")!.hidden = !user;
     if (!user) document.querySelector<HTMLElement>("#checkers-panel")!.hidePopover();
-    if (!user) {
-      chatPanel.hidden = true;
-      chatToggle.setAttribute("aria-expanded", "false");
-    }
     checkers.setUser(user);
     campingGame.setActive(Boolean(user));
     if (user) {
