@@ -3,25 +3,51 @@ import "./chat.css";
 import { maleCanadianVoices } from "./canadian-voices";
 
 export function setupChat(
-  container: HTMLElement,
+  panel: HTMLElement,
   userId: string,
   activity?: {
     messages: (messages: { sequence: number; userId: string }[], history: boolean) => void;
     read: () => void;
   },
 ) {
-  container.innerHTML = `<div class="chat-card"><div class="chat-heading"><span aria-hidden="true">✉</span><div><h3>Le petit salon du camping</h3><p class="chat-connection" role="status">Connexion au camping…</p></div></div><p class="chat-chef-disclosure"><strong>Et-IA-nne</strong><br />Mentionne <b>@Et-IA-nne</b> pour l’inviter à répondre.</p><details class="chat-voice-settings"><summary>Voix du chef</summary><div class="chat-voice"><label><input type="checkbox" /> Écouter les réponses du chef</label><button type="button" hidden>Arrêter la voix</button><label><select class="chat-voice-choice" aria-label="Choisir la voix du chef"></select></label><button type="button" class="chat-voice-preview">Essayer la voix</button><small>Voix de synthèse du navigateur.</small></div></details><ol class="chat-messages" aria-label="Votre conversation commune avec Et-IA-nne" aria-live="polite" aria-relevant="additions"></ol><div class="chat-chef-jobs" role="status"></div><form class="chat-form"><textarea id="chat-text" aria-label="Ton message" maxlength="1000" rows="3" required placeholder="Allô vous deux! Ou @Et-IA-nne, une idée pour le souper?" disabled></textarea><div><button class="button green" type="submit" disabled>Envoyer</button></div><button class="chat-invite-chef" type="button">🍲 Inviter @Et-IA-nne</button><p class="chat-feedback" role="status"></p><details class="chat-chef-sources"><summary>Les inspirations du personnage</summary><p>Personnage fictif inspiré de contenus culinaires publics; ce n’est pas Étienne Nadeau et il ne représente pas ses restaurants. Une IA peut se tromper. Ses idées ne sont pas des recettes ou des propos officiels. <a href="https://linktr.ee/etienne.nadeauu" target="_blank" rel="noopener noreferrer">Profil public</a> · <a href="https://etiennenadeau.gronda.com/" target="_blank" rel="noopener noreferrer">cuisine et publications</a> · <a href="https://asginfluence.com/etiennenadeau" target="_blank" rel="noopener noreferrer">présentation publique</a>.</p></details></form></div>`;
+  const container = panel.querySelector<HTMLElement>("#chat-container")!;
+  const voiceSettings = panel.querySelector<HTMLElement>(".chat-voice")!;
+  voiceSettings.innerHTML = `
+    <strong>Voix du chef</strong>
+    <label><input type="checkbox" /> Écouter les réponses du chef</label>
+    <div class="chat-voice-picker">
+      <select aria-label="Choisir la voix du chef"></select>
+      <button type="button" class="chat-voice-preview">Essayer la voix</button>
+    </div>
+    <small></small>`;
+  container.innerHTML = `
+    <ol class="chat-messages" aria-label="Votre conversation commune avec Et-IA-nne" aria-live="polite" aria-relevant="additions" tabindex="0"></ol>
+    <div class="chat-chef-jobs" role="status"></div>
+    <button type="button" class="chat-voice-stop" hidden>Arrêter la voix</button>
+    <form class="chat-form">
+      <textarea id="chat-text" aria-label="Ton message" maxlength="1000" rows="1" required placeholder="Écris un message…" disabled></textarea>
+      <button class="chat-invite-chef" type="button" aria-label="Inviter @Et-IA-nne" title="Inviter @Et-IA-nne à répondre">
+        <span>Inviter </span>@<span>Et-IA-nne</span>
+      </button>
+      <button class="chat-send" type="submit" aria-label="Envoyer" disabled>
+        <span>Envoyer</span>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 9-18 9 3-9zM6 12h15"/></svg>
+      </button>
+      <p class="chat-feedback" role="status"></p>
+    </form>`;
   const list = container.querySelector<HTMLOListElement>(".chat-messages")!;
-  const status = container.querySelector<HTMLElement>(".chat-connection")!;
+  const status = panel.querySelector<HTMLElement>(".chat-connection")!;
+  status.textContent = "Connexion…";
+  status.classList.remove("online");
   const feedback = container.querySelector<HTMLElement>(".chat-feedback")!;
   const form = container.querySelector<HTMLFormElement>("form")!;
   const input = container.querySelector<HTMLTextAreaElement>("textarea")!;
   const button = container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const invite = container.querySelector<HTMLButtonElement>(".chat-invite-chef")!;
-  const voice = container.querySelector<HTMLInputElement>(".chat-voice input")!;
-  const voiceStop = container.querySelector<HTMLButtonElement>(".chat-voice button")!;
-  const voiceChoice = container.querySelector("select")!;
-  const voicePreview = container.querySelector<HTMLButtonElement>(".chat-voice-preview")!;
+  const voice = voiceSettings.querySelector("input")!;
+  const voiceStop = container.querySelector<HTMLButtonElement>(".chat-voice-stop")!;
+  const voiceChoice = voiceSettings.querySelector("select")!;
+  const voicePreview = voiceSettings.querySelector<HTMLButtonElement>(".chat-voice-preview")!;
   const chefJobs = container.querySelector<HTMLDivElement>(".chat-chef-jobs")!;
   const speech = "speechSynthesis" in window ? window.speechSynthesis : undefined;
   try {
@@ -33,9 +59,13 @@ export function setupChat(
   const jobRows = new Map<string, HTMLDivElement>();
   const retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   let disposed = false;
+  function setSpeaking(speaking: boolean) {
+    voiceStop.hidden = !speaking;
+    voicePreview.textContent = speaking ? "Arrêter la voix" : "Essayer la voix";
+  }
   function stopSpeech() {
     speech?.cancel();
-    voiceStop.hidden = true;
+    setSpeaking(false);
   }
   function say(text: string, preview = false) {
     if (!speech || (!voice.checked && !preview) || disposed) return;
@@ -49,13 +79,8 @@ export function setupChat(
     if (!selected) return;
     utterance.voice = selected.voice;
     utterance.lang = "fr-CA";
-    utterance.onend = () => {
-      voiceStop.hidden = true;
-    };
-    utterance.onerror = () => {
-      voiceStop.hidden = true;
-    };
-    voiceStop.hidden = false;
+    utterance.onend = utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
     speech.speak(utterance);
   }
   const loadVoices = () => {
@@ -70,9 +95,9 @@ export function setupChat(
     voiceChoice.replaceChildren();
     for (const item of voices) voiceChoice.add(new Option(item.emoji, item.voice.voiceURI));
     if (preferred) voiceChoice.value = preferred.voice.voiceURI;
-    voiceChoice.disabled = !voices.length;
-    voicePreview.disabled = !speech || !voices.length;
-    container.querySelector<HTMLElement>(".chat-voice small")!.textContent = voices.length
+    voice.disabled = !voices.length;
+    voiceSettings.querySelector<HTMLElement>(".chat-voice-picker")!.hidden = !voices.length;
+    voiceSettings.querySelector("small")!.textContent = voices.length
       ? "Voix de synthèse fr-CA."
       : "Aucune voix masculine fr-CA compatible sur cet appareil.";
   };
@@ -85,7 +110,9 @@ export function setupChat(
     }
   });
   voicePreview.addEventListener("click", () =>
-    say("Allô vous deux! On se prépare un bon petit souper?", true),
+    voiceStop.hidden
+      ? say("Allô vous deux! On se prépare un bon petit souper?", true)
+      : stopSpeech(),
   );
   speech?.addEventListener("voiceschanged", loadVoices);
   loadVoices();
@@ -100,9 +127,12 @@ export function setupChat(
   voiceStop.addEventListener("click", stopSpeech);
   if (!speech) {
     voice.disabled = true;
-    container.querySelector<HTMLElement>(".chat-voice small")!.textContent =
+    voiceSettings.querySelector("small")!.textContent =
       "Lecture vocale non offerte dans ce navigateur.";
   }
+  const clock = new Intl.DateTimeFormat("fr-CA", { timeStyle: "short" });
+  const day = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short" });
+  const fullDate = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short", timeStyle: "short" });
   const socket = connect("/chat");
   const seen = new Set<string>();
   const pending = new Map<string, string>();
@@ -124,13 +154,15 @@ export function setupChat(
   socket.on("open", () => {
     if (disposed) return;
     online = true;
-    status.textContent = "Connectés au même petit coin";
+    status.textContent = "MJ · Yan · Et-IA-nne";
+    status.classList.add("online");
     input.disabled = false;
     button.disabled = false;
     for (const [id, text] of pending) socket.send({ type: "chat.message", id, text });
   });
   socket.on("close", (event) => {
     if (disposed) return;
+    status.classList.remove("online");
     if (event.code === 4001) {
       online = false;
       input.disabled = true;
@@ -146,6 +178,7 @@ export function setupChat(
   });
   socket.on("error", () => {
     if (disposed) return;
+    status.classList.remove("online");
     status.textContent = "Connexion interrompue. On réessaie…";
   });
   socket.on("message", (event) => {
@@ -198,11 +231,11 @@ export function setupChat(
     }
     const messages = event.type === "chat.history" ? event.messages : [event.message];
     const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 100;
+    const today = new Date();
     for (const message of messages) {
       if (message.userId === userId) ownMessages.set(message.id, message.text);
       const key = `${message.userId}:${message.id}`;
-      if (message.userId === userId && pending.delete(message.id))
-        feedback.textContent = "Message envoyé et sauvegardé.";
+      if (message.userId === userId && pending.delete(message.id)) feedback.textContent = "";
       if (seen.has(key)) continue;
       seen.add(key);
       const item = document.createElement("li");
@@ -219,10 +252,14 @@ export function setupChat(
       text.textContent = message.text;
       const time = document.createElement("time");
       time.dateTime = message.createdAt;
-      time.textContent = new Intl.DateTimeFormat("fr-CA", {
-        dateStyle: "short",
-        timeStyle: "short",
-      }).format(new Date(message.createdAt));
+      const created = new Date(message.createdAt);
+      time.title = fullDate.format(created);
+      time.textContent =
+        created.toDateString() === today.toDateString()
+          ? clock.format(created)
+          : created.getFullYear() === today.getFullYear()
+            ? `${day.format(created)} · ${clock.format(created)}`
+            : time.title;
       if (message.userId === "chef-etienne-ai") {
         const avatar = document.createElement("img");
         avatar.src = "/animations/etienne-bonjour.webp";
@@ -234,8 +271,8 @@ export function setupChat(
         item.appendChild(avatar);
       }
       item.appendChild(author);
-      item.appendChild(text);
       item.appendChild(time);
+      item.appendChild(text);
       const next = [...list.children].find(
         (child) => Number((child as HTMLElement).dataset.sequence) > message.sequence,
       );
@@ -284,6 +321,7 @@ export function setupChat(
     retryTimers.clear();
     ownMessages.clear();
     socket.close();
+    voiceSettings.replaceChildren();
     container.replaceChildren();
   };
 }

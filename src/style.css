@@ -1508,46 +1508,6 @@ hyperframes-player {
   color: inherit;
   padding: 8px;
 }
-#chat-container {
-  min-height: 0;
-  overflow: auto;
-}
-.chat-dock .chat-card {
-  border: 0;
-  border-radius: 0;
-}
-.chat-dock .chat-heading {
-  padding: 14px 18px;
-  gap: 8px;
-}
-.chat-dock .chat-heading h3 {
-  font-size: 1.25rem;
-}
-.chat-dock .chat-heading p {
-  font-size: 0.8rem;
-}
-.chat-dock .chat-messages {
-  min-height: 150px;
-  height: min(270px, 31dvh);
-  padding: 16px;
-}
-.chat-dock .chat-form {
-  padding: 14px 18px;
-}
-.chat-dock .chat-form label {
-  font-size: 0.85rem;
-}
-.chat-dock .chat-form textarea {
-  min-height: 65px;
-  height: 65px;
-  font-size: 0.95rem;
-}
-.chat-dock .chat-form .button {
-  padding: 10px 16px;
-}
-.chat-dock .chat-form small {
-  font-size: 0.68rem;
-}
 @media (max-width: 600px) {
   .radio-card {
     padding: 18px;
@@ -1559,10 +1519,6 @@ hyperframes-player {
   .chat-dock {
     right: 12px;
     bottom: max(12px, env(safe-area-inset-bottom));
-  }
-  .chat-panel {
-    width: calc(100vw - 24px);
-    bottom: 66px;
   }
   .chat-bubble {
     padding: 12px 18px;

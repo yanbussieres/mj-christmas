@@ -111,7 +111,32 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
     <section id="jeux" class="games-section section-pad" aria-labelledby="games-heading"><div class="wrap games-layout"><div class="games-copy"><p class="eyebrow">LA PAUSE SUR LA CHAISE DE CAMPING</p><h2 id="games-heading">Un p’tit sudoku<br /><em>entre deux fêtes?</em></h2></div><div id="sudoku-container"></div></div></section>
     <footer class="footer"><div class="garland footer-garland" aria-hidden="true">${lights}</div><p class="handwritten">Le meilleur reste à venir.</p><p>Joyeux Noël du campeur, MJ. Et bonne fête!</p><a href="#">Retour au sapin</a><span aria-hidden="true">⛺ ♥ 🎄</span></footer>
     <aside id="dames" class="checkers-dock" hidden><button class="chat-bubble" popovertarget="checkers-panel" aria-label="Ouvrir notre partie de dames">♛ Les dames</button><div id="checkers-panel" popover role="dialog" aria-label="Notre partie de dames"><div class="chat-panel-bar"><strong>♛ MJ contre Yan</strong><button popovertarget="checkers-panel" popovertargetaction="hide" aria-label="Réduire les dames">✕</button></div>${activitySettings}<div id="checkers-container"></div></div></aside>
-    <aside id="jasette" class="chat-dock" aria-label="La jasette à trois" hidden><button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false"><span aria-hidden="true">☏</span> La jasette</button><div id="chat-panel" class="chat-panel" role="dialog" aria-label="La jasette" hidden><div class="chat-panel-bar"><strong>MJ · Yan · Et-IA-nne</strong><button id="chat-minimize" aria-label="Réduire la jasette">✕</button></div>${activitySettings}<div id="chat-container"></div></div></aside>
+    <aside id="jasette" class="chat-dock" aria-label="La jasette à trois" hidden>
+      <button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false"><span aria-hidden="true">☏</span> La jasette</button>
+      <div id="chat-panel" class="chat-panel" role="dialog" aria-labelledby="chat-title" hidden>
+        <div class="chat-panel-bar">
+          <div>
+            <strong id="chat-title">La jasette</strong>
+            <p class="chat-connection" role="status"></p>
+          </div>
+          <details class="chat-settings">
+            <summary>
+              <span>Réglages</span>
+              <span>Retour</span>
+            </summary>
+            <div class="chat-options">
+              ${activitySettings}
+              <div class="chat-voice"></div>
+              <details class="chat-chef-sources"><summary>À propos d’Et-IA-nne</summary><p>Et-IA-nne est un personnage fictif inspiré de contenus culinaires publics. Il ne représente ni Étienne Nadeau ni ses restaurants. Une IA peut se tromper. Ses idées ne sont pas des recettes ou des propos officiels. <a href="https://linktr.ee/etienne.nadeauu" target="_blank" rel="noopener noreferrer">Profil public</a> · <a href="https://etiennenadeau.gronda.com/" target="_blank" rel="noopener noreferrer">cuisine et publications</a> · <a href="https://asginfluence.com/etiennenadeau" target="_blank" rel="noopener noreferrer">présentation publique</a>.</p></details>
+            </div>
+          </details>
+          <button id="chat-minimize" aria-label="Réduire la jasette">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div id="chat-container"></div>
+      </div>
+    </aside>
   </main>
   <dialog id="photo-dialog" aria-label="Album photo"><button id="photo-close" class="dialog-close" aria-label="Fermer la photo">✕</button><figure><div class="photo-stage"><img id="photo-large" alt="" /><div id="photo-bike" hidden>${bikeScene}</div><img id="photo-etienne" src="/animations/etienne-photo.webp" alt="Photomontage avec Étienne" hidden /><div class="romance-decor" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<span style="--heart-x:${i % 2 ? 85 + (i % 9) : 3 + (i % 9)}%;--heart-y:${8 + ((i * 19) % 78)}%;--heart-delay:${-i * 0.6}s">${["♥", "💕", "✧", "💘"][i % 4]}</span>`).join("")}<b class="romance-label">Baby Boy, grand romantique ♥</b></div></div><figcaption id="photo-caption"></figcaption><button type="button" id="bike-motion" class="text-button" hidden>Mettre le vélo sur pause</button></figure><div class="photo-controls"><button id="photo-prev">Photo précédente</button><span id="photo-count"></span><button id="photo-next">Photo suivante</button></div></dialog>
 `;
@@ -128,6 +153,7 @@ radio.addEventListener("playing", () => {
 });
 const chatDock = document.querySelector<HTMLElement>("#jasette")!;
 const chatPanel = document.querySelector<HTMLElement>("#chat-panel")!;
+const chatSettings = chatPanel.querySelector<HTMLDetailsElement>(".chat-settings")!;
 const chatToggle = document.querySelector<HTMLButtonElement>("#chat-toggle")!;
 const checkersPanel = document.querySelector<HTMLElement>("#checkers-panel")!;
 const smallTouchScreen = window.matchMedia(
@@ -203,7 +229,7 @@ const activity = setupActivityNotifications({
   isOpen(channel) {
     if (channel === "checkers") return checkersPanel.matches(":popover-open");
     const list = document.querySelector<HTMLOListElement>(".chat-messages");
-    return !chatPanel.hidden && (!list || isAtBottom(list));
+    return !chatPanel.hidden && !chatSettings.open && (!list || isAtBottom(list));
   },
   open(channel) {
     if (channel === "chat") showChat(true);
@@ -223,6 +249,7 @@ function closeChatPanel() {
     chatScroll = { list, top: list.scrollTop, atBottom: isAtBottom(list) };
   stopChatViewport?.();
   stopChatViewport = undefined;
+  chatSettings.open = false;
   chatPanel.hidden = true;
   chatToggle.setAttribute("aria-expanded", "false");
 }
@@ -232,6 +259,7 @@ function showChat(open: boolean) {
     chatToggle.focus();
     return;
   }
+  chatSettings.open = false;
   const wasHidden = chatPanel.hidden;
   chatPanel.hidden = false;
   chatToggle.setAttribute("aria-expanded", "true");
@@ -250,8 +278,15 @@ function showChat(open: boolean) {
 }
 chatToggle.addEventListener("click", () => showChat(Boolean(chatPanel.hidden)));
 document.querySelector("#chat-minimize")!.addEventListener("click", () => showChat(false));
+chatSettings.addEventListener("toggle", () => {
+  if (!chatSettings.open && !chatPanel.hidden) activity.markRead("chat");
+});
 chatDock.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") showChat(false);
+  if (event.key !== "Escape") return;
+  if (chatSettings.open) {
+    chatSettings.open = false;
+    chatSettings.querySelector("summary")!.focus();
+  } else showChat(false);
 });
 document.querySelector('nav a[href="#jasette"]')!.addEventListener("click", (event) => {
   event.preventDefault();
@@ -403,7 +438,7 @@ setupAuthUI({
         document.querySelector<HTMLDivElement>("#sudoku-container")!,
         user.id,
       );
-      cleanupChat = setupChat(document.querySelector<HTMLDivElement>("#chat-container")!, user.id, {
+      cleanupChat = setupChat(chatPanel, user.id, {
         messages: (messages, history) => activity.chatMessages(messages, history),
         read: () => activity.markRead("chat"),
       });
