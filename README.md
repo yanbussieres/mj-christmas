@@ -51,6 +51,14 @@ Dans **Mon compte → Mon profil de rendez-vous**, Marie-Jade et Yan choisissent
 
 Les avis sont en français. Le texto est prioritaire avec consentement. Le courriel prend le relais si le texto est indisponible ou si Telnyx refuse l’envoi. Le premier courriel accompagne toujours l’invitation pour transmettre le lien privé. La confirmation finale ne contient aucun lien de modification. Telnyx traite les réponses STOP.
 
+### Journal des textos
+
+Le compte vérifié de Yan ouvre [le journal des textos](https://camping.christmas/logs) depuis **Mon compte**. Le serveur vérifie le compte à chaque consultation et interdit la mise en cache. Les textos demandant une réponse renvoient au calendrier authentifié sans inclure de jeton.
+
+- **Livraison** consulte les [rapports de Telnyx](https://developers.telnyx.com/api-reference/detail-records/search-detail-records) pour les SMS sortants du numéro du camping vers MJ et Yan sur 1, 7 ou 30 jours. « Actualiser » relit les données. Les [détails du message](https://developers.telnyx.com/api-reference/messages/retrieve-a-message) sont accessibles pendant 10 jours si Telnyx les fournit.
+- **Envois** affiche les réponses initiales de l’API, les erreurs et les tentatives sans réponse enregistrées depuis le déploiement. Une acceptation ne garantit pas la livraison. La table D1 `sms_receipts` conserve ces reçus 10 jours, puis la tâche planifiée les supprime. Les numéros sont masqués et les champs sensibles retirés avant enregistrement.
+- En développement, **Livraison** affiche les simulations locales. Aucun appel de consultation ne part vers Telnyx.
+
 ### Mise en service
 
 - Appliquer les migrations D1 avant de publier. Configurer les secrets `OWNER_EMAIL` et `OWNER_SMS_NUMBER` pour Yan, `MJ_EMAIL` et `MJ_SMS_NUMBER` pour Marie-Jade. Les deux numéros canadiens et les deux courriels doivent être distincts. Une configuration incomplète bloque le calendrier et les avis. Autoriser l’expéditeur de courriels à joindre les deux comptes. Les liens privés pointent vers `https://camping.christmas`.

@@ -120,3 +120,13 @@ export const bookingProfiles = sqliteTable("booking_profiles", {
   photo: text("photo"),
   smsConsentAt: integer("sms_consent_at"),
 });
+
+// Initial API responses include rejections that never get a Telnyx message ID.
+export const smsReceipts = sqliteTable("sms_receipts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  attemptedAt: integer("attempted_at").notNull(),
+  recipient: text("recipient", { enum: hosts }).notNull(),
+  title: text("title").notNull(),
+  statusCode: integer("status_code"),
+  response: text("response", { mode: "json" }).$type<unknown>(),
+});

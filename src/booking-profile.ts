@@ -4,6 +4,7 @@ type Profile = {
   photo: string | null;
   consent: boolean;
   smsEnabled: boolean;
+  canViewLogs: boolean;
 };
 
 async function portrait(file: File) {
@@ -57,6 +58,12 @@ export async function setupCalendarProfile(container: HTMLElement) {
     <button type="button" class="auth-secondary" data-test>M’envoyer un texto d’essai</button>
     <p class="calendar-feedback" role="status" hidden></p>
     </form></details>`;
+  if (profile.canViewLogs) {
+    const link = document.createElement("a");
+    link.href = "/logs";
+    link.textContent = "Journal des textos";
+    root.insertBefore(link, root.firstChild);
+  }
   const form = root.querySelector("form")!;
   const name = form.querySelector<HTMLInputElement>("[name=display]")!;
   const phone = form.querySelector<HTMLInputElement>("[type=tel]")!;

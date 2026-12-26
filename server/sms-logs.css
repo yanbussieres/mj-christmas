@@ -1,0 +1,143 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f7f5e9;
+  color: #173c32;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+main {
+  margin: auto;
+  width: min(940px, 92%);
+  padding: 32px 0 72px;
+}
+header,
+footer,
+nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+header,
+footer,
+.pager {
+  justify-content: space-between;
+}
+main > header:first-child,
+footer,
+small,
+dt {
+  font-size: 0.875rem;
+  color: #506357;
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(2.3rem, 6vw, 4.2rem);
+  margin: 0.65em 0;
+  letter-spacing: -0.04em;
+}
+h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+a,
+summary {
+  color: #1b513e;
+  font-weight: 650;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+nav {
+  gap: 6px;
+  margin: 10px 0;
+}
+nav a {
+  padding: 9px 14px;
+  text-decoration: none;
+  border-radius: 12px;
+}
+nav a:hover,
+summary:hover {
+  background: #e7eadc;
+}
+nav a[aria-current="true"] {
+  background: #184336;
+  color: #fff;
+}
+article,
+.empty {
+  background: #fffdf6;
+  border: 1px solid #c6d1bf;
+  padding: clamp(14px, 3vw, 24px);
+  border-radius: 18px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.badge {
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.success {
+  background: #dcf1dd;
+  color: #1e5834;
+}
+.pending {
+  background: #fff0c9;
+  color: #704811;
+}
+.failure,
+.errors {
+  background: #ffe3db;
+  color: #892d28;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+dd {
+  margin: 0;
+  font-weight: 600;
+}
+footer,
+details {
+  margin-top: 16px;
+}
+details {
+  border-top: 1px solid #dde2d7;
+  padding-top: 10px;
+}
+summary {
+  padding: 6px 0;
+}
+pre,
+.body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #e9efdf;
+  border-radius: 10px;
+  padding: 14px;
+}
+@media (max-width: 600px) {
+  dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 0.9rem;
+  }
+  nav a {
+    padding: 9px;
+  }
+  main {
+    padding-top: 18px;
+  }
+}

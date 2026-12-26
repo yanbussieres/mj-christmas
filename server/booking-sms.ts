@@ -1,7 +1,8 @@
 import { canadianNumber, hostPhone, other, savedPhone } from "./booking-profiles";
+import { saveReceipt } from "./sms-receipts";
 import { env } from "void/env";
 import type { Booking, BookingEvent, Role } from "./booking-mail";
-import { schedule, durationLabel, endsAt } from "../shared/booking";
+import { bookingPath, schedule, durationLabel, endsAt } from "../shared/booking";
 
 export function smsEnabled() {
   if (import.meta.env.DEV) return true;
@@ -32,7 +33,7 @@ export async function sendBookingSms(booking: Booking, role: Role, event: Bookin
     event === "final"
       ? "Il n’est plus possible de l’annuler ou de le déplacer."
       : booking.awaiting === role
-        ? "Confirme ou propose une autre heure avec le lien reçu par courriel."
+        ? `Confirme ou propose une autre heure sur https://camping.christmas${bookingPath}.`
         : booking.awaiting === "none"
           ? "L’heure et la durée sont fixes."
           : "En attente de réponse.";
@@ -83,6 +84,7 @@ async function submitSms(
       return "failed";
     }
   }
+  const title = appointment?.title ?? "Texto d’essai";
   try {
     const response = await fetch("https://api.telnyx.com/v2/messages", {
       method: "POST",
@@ -94,9 +96,11 @@ async function submitSms(
       signal: AbortSignal.timeout(5000),
       redirect: "error",
     });
+    await saveReceipt(to, title, response);
     if (response.ok) return "sent";
     console.error({ event: "booking_sms_rejected", status: response.status });
   } catch {
+    await saveReceipt(to, title);
     console.error({ event: "booking_sms_unconfirmed" });
   }
   return "failed";

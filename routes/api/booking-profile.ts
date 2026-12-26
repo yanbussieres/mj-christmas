@@ -19,6 +19,7 @@ export const GET = defineHandler(async (c) => {
   if (!host) return c.json({ error: "Connecte-toi pour accéder à ton profil." }, 401);
   const row = await db.select().from(bookingProfiles).where(eq(bookingProfiles.host, host)).get();
   return c.json({
+    canViewLogs: host === "Yan",
     name: row?.name ?? (host === "MJ" ? "Marie-Jade" : "Yan"),
     photo: row?.photo ?? null,
     phone: "••• ••• " + hostPhone(host)!.slice(-4),

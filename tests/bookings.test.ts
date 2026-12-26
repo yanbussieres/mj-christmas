@@ -7,6 +7,7 @@ import { sendEmail } from "void/email";
 import journal from "../db/migrations/meta/_journal.json";
 import { GET as readProfile, POST as writeProfile } from "../routes/api/booking-profile";
 import { GET, POST } from "../routes/api/bookings";
+import { GET as logs } from "../routes/logs";
 import { runReminders as runCron } from "../crons/booking-reminders";
 import { cutoff, type Availability } from "../shared/booking";
 
@@ -45,6 +46,7 @@ const smsFetch = vi.fn<typeof fetch>();
 
 const app = new Hono<CloudEnv>()
   .get("/", GET as Handler<CloudEnv>)
+  .get("/logs", logs as Handler<CloudEnv>)
   .post("/", POST as Handler<CloudEnv>)
   .get("/profile", readProfile as Handler<CloudEnv>)
   .post("/profile", writeProfile as Handler<CloudEnv>);
@@ -59,6 +61,7 @@ const post = (body: object, origin = "http://localhost", path = "/") =>
     },
     bindings,
   );
+const profile = (data: object) => post(data, undefined, "/profile");
 const now = Date.parse("2026-12-07T00:00Z");
 const hour = 3600000;
 const startsAt = Date.parse("2026-12-12T05:00Z"),
@@ -592,7 +595,7 @@ describe("rendez-vous privés", () => {
 });
 
 describe("Telnyx booking notifications", () => {
-  it("sends only the schedule by SMS for booking, replacement, confirmation and reminder", async () => {
+  it("includes the calendar URL only in texts that need a reply", async () => {
     config.TELNYX_API_KEY = "fake";
     expect((await post(book)).status).toBe(201);
     session.email = config.OWNER_EMAIL;
@@ -625,13 +628,37 @@ describe("Telnyx booking notifications", () => {
       expect([config.MJ_SMS_NUMBER, "+15815550123"]).toContain(to);
       expect(text).toContain("STOP");
       expect(text).not.toMatch(/invitation=|Alice|Salut|example.com|protection|condom|pénétration/);
-      if (to === "+15815550123") texts.push(text);
+      const needsReply =
+        (to === config.OWNER_SMS_NUMBER && text.includes("Invitation")) ||
+        (to === config.MJ_SMS_NUMBER && text.includes("Nouvelle proposition"));
+      if (needsReply)
+        expect(text).toContain(
+          "(Québec). Confirme ou propose une autre heure sur https://camping.christmas/rendez-vous. STOP",
+        );
+      else expect(text).not.toContain("https://");
+      if (to === config.OWNER_SMS_NUMBER) texts.push(text);
     }
     expect(texts).toEqual(
       ["Invitation", "proposition", "confirmé", "Rappel"].map((part) =>
         expect.stringContaining(part),
       ),
     );
+  });
+
+  it("links to the calendar in a pending reminder without exposing either invitation token", async () => {
+    config.TELNYX_API_KEY = "fake";
+    await post(book);
+    smsFetch.mockClear();
+    await runCron(startsAt - 12 * hour);
+    expect(smsFetch).toHaveBeenCalledTimes(2);
+    for (const [, options] of smsFetch.mock.calls) {
+      const { to, text } = JSON.parse(options!.body as string);
+      if (to === config.OWNER_SMS_NUMBER)
+        expect(text).toContain("https://camping.christmas/rendez-vous. STOP");
+      else expect(text).not.toContain("https://");
+      expect(text).not.toContain(link(0));
+      expect(text).not.toContain(link(1));
+    }
   });
 });
 
@@ -642,7 +669,6 @@ describe("profils de rendez-vous", () => {
     photo: "data:image/webp;base64,UklGRkY=",
     consent: true,
   };
-  const profile = (data: object) => post(data, undefined, "/profile");
   it("capture les textos locaux sans clé, même si une clé est ajoutée ensuite", async () => {
     vi.stubEnv("DEV", true);
     const capture = config.ASSETS.fetch.mockImplementation(
@@ -704,5 +730,153 @@ describe("profils de rendez-vous", () => {
     expect(smsFetch).toHaveBeenCalledTimes(4);
     for (const [, options] of smsFetch.mock.calls)
       expect(options?.body).toContain(config.OWNER_SMS_NUMBER);
+  });
+});
+
+describe("journal des textos", () => {
+  const id = "3ca7bd3d-7d82-4e07-9df4-009123068320";
+  const entry = {
+    uuid: id,
+    cli: config.TELNYX_FROM_NUMBER,
+    cld: config.MJ_SMS_NUMBER,
+    direction: "outbound",
+    message_type: "SMS",
+    status: "delivered",
+    created_at: new Date(now).toISOString(),
+    carrier: "Exemple",
+    parts: 2,
+    cost: "0.012",
+    currency: "USD",
+    errors: [],
+    delivery_status_webhook_url: "https://example.com/private-url",
+  };
+  beforeEach(() => {
+    session.email = config.OWNER_EMAIL;
+    config.TELNYX_API_KEY = "secret-test-key";
+  });
+  it("refuse les visiteurs, MJ, les autres comptes et les comptes non vérifiés avant tout accès au fournisseur", async () => {
+    for (const email of ["", config.MJ_EMAIL, "unknown@example.com", config.OWNER_EMAIL]) {
+      session.email = email;
+      session.verified = email !== config.OWNER_EMAIL;
+      for (const path of ["/logs", "/logs?view=attempts", "/logs?message=" + id]) {
+        const response = await app.request(path);
+        expect(response.status).toBe(403);
+        expect(response.headers.get("Cache-Control")).toContain("no-store");
+        expect(await response.text()).not.toContain("Journal des textos");
+      }
+    }
+    expect(smsFetch).not.toHaveBeenCalled();
+  });
+  it("réserve le lien du profil au compte de Yan", async () => {
+    expect(await (await app.request("/profile")).json()).toMatchObject({ canViewLogs: true });
+    session.email = config.MJ_EMAIL;
+    expect(await (await app.request("/profile")).json()).toMatchObject({ canViewLogs: false });
+  });
+  it("affiche les livraisons du camping avec pagination, données techniques et numéros masqués", async () => {
+    smsFetch.mockResolvedValueOnce(
+      Response.json({
+        data: [
+          entry,
+          { ...entry, cli: "+15145550199", carrier: "unrelated-source" },
+          { ...entry, cld: "+15145550199", carrier: "unrelated-target" },
+          { ...entry, direction: "inbound", carrier: "unrelated-inbound" },
+        ],
+        meta: { total_pages: 3 },
+      }),
+    );
+    const response = await app.request("/logs?page=2&days=7");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    const body = await response.text();
+    expect(body).toContain("Livré");
+    expect(body).toContain("0.012 USD");
+    expect(body).toContain("Exemple");
+    expect(body).toContain("Plus anciens");
+    expect(body).toContain("message=" + id);
+    expect(body).not.toMatch(/unrelated|private-url|secret-test-key|5145550111|4185550100/);
+    const [url, options] = smsFetch.mock.calls[0];
+    if (typeof url !== "string") throw new Error("Expected a URL string");
+    const query = new URL(url).searchParams;
+    expect(query.get("page[number]")).toBe("2");
+    expect(query.get("filter[date_range]")).toBe("last_7_days");
+    expect(query.get("filter[cli]")).toBe(config.TELNYX_FROM_NUMBER);
+    expect(options?.headers).toHaveProperty("Authorization", "Bearer secret-test-key");
+  });
+  it("vérifie le destinataire et l’expéditeur du SMS avant de montrer le contenu", async () => {
+    const data = {
+      id,
+      type: "SMS",
+      direction: "outbound",
+      from: { phone_number: entry.cli },
+      to: [{ phone_number: entry.cld, status: "delivery_failed" }],
+      text: "Essai <script>oops</script>",
+      errors: [{ code: "40001" }],
+    };
+    const path = "/logs?message=" + id;
+    smsFetch.mockResolvedValueOnce(Response.json({ data }));
+    const html = await (await app.request(path)).text();
+    expect(html).toContain("Essai");
+    expect(html).toContain("Non livré");
+    expect(html).toContain("40001");
+    expect(html).not.toMatch(/<script>|5145550111/);
+    smsFetch.mockResolvedValueOnce(
+      Response.json({ data: { ...data, from: { phone_number: "+15145550199" } } }),
+    );
+    expect(await (await app.request(path)).text()).not.toContain("Essai");
+    smsFetch.mockResolvedValueOnce(
+      Response.json({ data: { ...data, to: [{ phone_number: "+15145550199" }] } }),
+    );
+    expect(await (await app.request(path)).text()).not.toContain("Essai");
+    expect((await app.request("/logs?message=invalid")).status).toBe(400);
+    expect(smsFetch).toHaveBeenCalledTimes(3);
+  });
+  it("lit uniquement la boîte de simulation en développement", async () => {
+    vi.stubEnv("DEV", true);
+    config.ASSETS.fetch.mockResolvedValueOnce(
+      Response.json([{ recipient: "MJ", time: now, text: "Avis simulé" }]),
+    );
+    const body = await (await app.request("/logs")).text();
+    expect(body).toContain("Avis simulé");
+    expect(body).toContain("Simulation locale");
+    expect(smsFetch).not.toHaveBeenCalled();
+  });
+  it("ne révèle pas la réponse d’erreur de la requête de consultation", async () => {
+    smsFetch.mockResolvedValueOnce(new Response("private info", { status: 401 }));
+    const response = await app.request("/logs");
+    expect(response.status).toBe(502);
+    expect(await response.text()).not.toContain("private info");
+  });
+  it("distingue les refus, les délais et les envois acceptés, puis purge les reçus après dix jours", async () => {
+    smsFetch
+      .mockResolvedValueOnce(
+        Response.json(
+          { errors: [{ code: "40300", detail: "secret-test-key " + config.OWNER_SMS_NUMBER }] },
+          { status: 400 },
+        ),
+      )
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce(
+        Response.json({
+          data: { id, to: [{ status: "queued", phone_number: config.OWNER_SMS_NUMBER }] },
+        }),
+      );
+    for (const status of [502, 502, 200])
+      expect((await profile({ action: "test" })).status).toBe(status);
+    const body = await (await app.request("/logs?view=attempts")).text();
+    expect(body).toContain("40300");
+    expect(body).toContain("Refusé");
+    expect(body).toContain("Aucune réponse reçue");
+    expect(body).toContain("Accepté");
+    expect(body).toContain("queued");
+    expect(body).not.toMatch(/secret-test-key|5815550123|Livré/);
+    const saved = sqlite.prepare("SELECT response FROM sms_receipts").all();
+    expect(JSON.stringify(saved)).not.toMatch(/secret-test-key|5815550123/);
+    await runCron(now + 10 * 86400000);
+    expect(sqlite.prepare("SELECT id FROM sms_receipts").all()).toHaveLength(0);
+  });
+  it("ne répète pas l’envoi si le journal est indisponible", async () => {
+    sqlite.exec("DROP TABLE sms_receipts");
+    expect((await profile({ action: "test" })).status).toBe(200);
+    expect(smsFetch).toHaveBeenCalledTimes(1);
   });
 });

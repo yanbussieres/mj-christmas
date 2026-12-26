@@ -1,6 +1,7 @@
 import { defineScheduled } from "void";
 import { and, db, eq, gt, lt, lte, sql } from "void/db";
-import { bookings } from "../db/schema";
+import { receiptLifetime } from "../server/sms-receipts";
+import { bookings, smsReceipts } from "../db/schema";
 import { configuredPair } from "../server/booking-profiles";
 import { sendBookingSms } from "../server/booking-sms";
 import { notifyBooking, type Role } from "../server/booking-mail";
@@ -37,6 +38,10 @@ async function sendFinalNotices(role: Role, now: number, horizon: number) {
 }
 
 export async function runReminders(now: number) {
+  await db
+    .delete(smsReceipts)
+    .where(lte(smsReceipts.attemptedAt, now - receiptLifetime))
+    .catch(() => console.error({ event: "sms_receipt_cleanup_failed" }));
   if (!configuredPair()) return;
   const horizon = now + schedule.cutoffHours * 3600000;
   await Promise.all([
