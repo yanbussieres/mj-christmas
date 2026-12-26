@@ -38,8 +38,16 @@ const statusLabels = {
   unconfirmed: "Rendez-vous non confirmé",
 };
 const policy = `<strong>Une fois confirmé, le rendez-vous est définitif.</strong> Si l’heure ne convient pas, la personne invitée doit en proposer une autre.`;
-const protectionQuestion = `
-  <fieldset class="bk-protection" aria-describedby="bk-context bk-privacy">
+const bookingQuestions = `
+  <fieldset class="bk-commitments">
+    <legend>Mes engagements</legend>
+    <p>Coche les deux cases pour continuer.</p>
+    <label class="bk-check"><input type="checkbox" name="noPersonalQuestions" required autocomplete="off">
+      Je m’engage à ne pas poser de questions à l’autre personne sur sa vie personnelle.</label>
+    <label class="bk-check"><input type="checkbox" name="noPersonalDetails" required autocomplete="off">
+      Je m’engage à ne pas dévoiler de détails sur ma vie personnelle.</label>
+  </fieldset>
+  <fieldset class="bk-protection" aria-describedby="bk-context bk-privacy" hidden disabled>
     <legend>Faut-il prévoir l’utilisation d’un condom?</legend>
     <ul id="bk-context">
       <li><strong>Nécessaire</strong> s’il y a eu pénétration sans condom avec un autre partenaire.</li>
@@ -98,7 +106,6 @@ export function setupBooking() {
   let agenda: AgendaEntry[] = [];
   let appointment: Appointment | undefined;
   let draft = emptyForm();
-  let protection: boolean | undefined;
   let pending: AbortController | undefined;
 
   function page(heading: string, html: string) {
@@ -142,21 +149,35 @@ export function setupBooking() {
     token = "";
     agenda = [];
     draft = emptyForm();
-    protection = undefined;
     appointment = undefined;
   }
-  function requireProtection() {
+
+  function readAnswers() {
+    const noPersonalQuestions = inside<HTMLInputElement>('[name="noPersonalQuestions"]').checked;
+    const noPersonalDetails = inside<HTMLInputElement>('[name="noPersonalDetails"]').checked;
+    const answer = calendar.querySelector<HTMLInputElement>('[name="protection"]:checked');
+    if (!noPersonalQuestions || !noPersonalDetails || !answer) return;
+    return { noPersonalQuestions, noPersonalDetails, protection: answer.value === "Oui" };
+  }
+
+  function setupQuestions() {
+    const commitments = inside<HTMLFieldSetElement>(".bk-commitments");
+    const question = inside<HTMLFieldSetElement>(".bk-protection");
     const next = inside<HTMLDivElement>("[data-followup]");
-    next.hidden = protection === undefined;
-    calendar.querySelectorAll<HTMLInputElement>('[name="protection"]').forEach((radio) => {
-      const answer = radio.value === "Oui";
-      radio.checked = protection === answer;
-      radio.onchange = () => {
-        protection = answer;
-        next.hidden = false;
-        next.scrollIntoView({ block: "nearest" });
-      };
-    });
+    commitments.onchange = () => {
+      const ready = !commitments.querySelector("input:invalid");
+      question.hidden = question.disabled = !ready;
+      if (ready) {
+        question.scrollIntoView({ block: "nearest" });
+      } else {
+        question.querySelectorAll("input").forEach((radio) => (radio.checked = false));
+        next.hidden = true;
+      }
+    };
+    question.onchange = () => {
+      next.hidden = false;
+      next.scrollIntoView({ block: "nearest" });
+    };
   }
 
   function appointmentNavigation(info: Appointment) {
@@ -190,7 +211,6 @@ export function setupBooking() {
         const data = await request<Availability>(signal);
         token = "";
         appointment = undefined;
-        protection = undefined;
         calendarPage(data);
       });
     };
@@ -201,7 +221,6 @@ export function setupBooking() {
   function manage(info: Appointment) {
     appointment = info;
     const confirmed = info.status === "confirmed" || info.status === "ongoing";
-    protection = undefined;
     const range = appointmentRange(info.startsAt, info.durationMinutes);
     const summary = `<h3></h3><strong>${range}</strong>${info.note ? "<p class='bk-note'></p>" : ""}`;
     function fillSummary() {
@@ -229,7 +248,7 @@ export function setupBooking() {
           `
           <div class="bk-summary">${summary}
             ${response}
-            ${protectionQuestion}
+            ${bookingQuestions}
             <div class="bk-review" data-followup hidden>
               <strong>Une fois confirmé, le rendez-vous ne pourra plus être déplacé.</strong>
               <button class="bk-primary" data-confirm>Confirmer définitivement le rendez-vous</button>
@@ -238,7 +257,7 @@ export function setupBooking() {
           </div>`,
         );
         fillSummary();
-        requireProtection();
+        setupQuestions();
         inside("[data-confirm]").onclick = () => change();
         inside("[data-back]").onclick = () => manage(info);
       };
@@ -269,16 +288,16 @@ export function setupBooking() {
   }
 
   function change(proposal?: { next: number; durationMinutes: number }) {
-    if (protection === undefined) return;
+    const answers = readAnswers();
+    if (!answers) return;
     void run(async (signal) => {
       const updated = await request<Appointment>(signal, {
         action: proposal ? "reschedule" : "confirm",
         token,
         startsAt: appointment!.startsAt,
-        protection,
+        ...answers,
         ...proposal,
       });
-      protection = undefined;
       manage(updated);
     });
   }
@@ -298,23 +317,11 @@ export function setupBooking() {
     page(
       appointment ? "Proposer une autre heure" : "On se voit quand?",
       `
-      <div class="bk-controls">${controls}
-      <label class="bk-duration">Durée
-        <select name="durationMinutes" required>
-          <option value="" disabled selected>Choisir…</option>
-          ${durations.map((minutes) => `<option value="${minutes}">${durationLabel(minutes)}</option>`).join("")}
-        </select>
-      </label></div>
-      <div class="bk-availability"><p>Choisis une durée pour voir les disponibilités.</p></div>
+      <div class="bk-controls">${controls}</div>
+      <div class="bk-availability"></div>
       <p class="bk-policy">${policy}</p>`,
     );
-    const duration = calendar.querySelector("select")!;
-    duration.onchange = () => {
-      const minutes = Number(duration.value);
-      if (!durations.includes(minutes)) return;
-      const day = calendar.querySelector<HTMLButtonElement>("[data-day][aria-pressed=true]");
-      showSlots(data, minutes, day ? Number(day.dataset.day) : undefined);
-    };
+    showCalendar(data);
     if (appointment) inside("[data-back]").onclick = () => manage(appointment!);
     else {
       const target = inside("[data-invitee]");
@@ -328,28 +335,28 @@ export function setupBooking() {
     }
   }
 
-  function showSlots(data: Availability, durationMinutes: number, preferred?: number) {
+  function showCalendar(data: Availability, index = 0) {
     message.textContent = "";
-    const slots = data.slots
-      .filter((slot) => slot.maxMinutes >= durationMinutes)
-      .map((slot) => slot.startsAt);
-    const selected = preferred ? (slots.find((t) => t >= preferred) ?? slots.at(-1)) : slots[0];
-    const months = [...new Set(slots.map(monthLabel))];
-    const month = selected ? monthLabel(selected) : "";
-    const index = months.indexOf(month);
-    const day = selected ? localDate(selected) : localDate(data.now);
-    const first = new Date(Date.UTC(day.getFullYear(), day.getMonth(), 1));
-    const count = new Date(Date.UTC(day.getFullYear(), day.getMonth() + 1, 0)).getUTCDate();
-    const days = new Map<number, number[]>();
-    for (const slot of slots) {
-      if (monthLabel(slot) !== month) continue;
-      const key = localDate(slot).getDate();
+    const availability = inside<HTMLDivElement>(".bk-availability");
+    const months = [...new Set(data.slots.map((slot) => monthLabel(slot.startsAt)))];
+    const month = months[index];
+    if (!month) {
+      availability.textContent = "Aucune plage disponible pour le moment.";
+      return;
+    }
+
+    const days = new Map<number, Availability["slots"]>();
+    const monthSlots = data.slots.filter((slot) => monthLabel(slot.startsAt) === month);
+    for (const slot of monthSlots) {
+      const key = localDate(slot.startsAt).getDate();
       if (!days.has(key)) days.set(key, []);
       days.get(key)!.push(slot);
     }
-    inside<HTMLDivElement>(".bk-availability").innerHTML = selected
-      ? `<div class="bk-columns">
-        <section>
+    const day = localDate(monthSlots[0].startsAt);
+    const first = new Date(Date.UTC(day.getFullYear(), day.getMonth(), 1));
+    const count = new Date(Date.UTC(day.getFullYear(), day.getMonth() + 1, 0)).getUTCDate();
+    availability.innerHTML = `<div class="bk-columns">
+      <section aria-label="Date du rendez-vous">
         <div class="bk-month"><button aria-label="Mois précédent" data-step="-1" ${index === 0 ? "disabled" : ""}>‹</button>
         <h3>${month}</h3><button aria-label="Mois suivant" data-step="1" ${index === months.length - 1 ? "disabled" : ""}>›</button></div>
         <div class="bk-grid">${["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((label) => `<small>${label}</small>`).join("")}
@@ -357,41 +364,64 @@ export function setupBooking() {
         ${Array.from({ length: count }, (_, i) => {
           const slot = days.get(i + 1)?.[0];
           return slot
-            ? `<button data-day="${slot}" aria-label="${dayLabel(slot)}" aria-pressed="${day.getDate() === i + 1}">${i + 1}</button>`
+            ? `<button data-day="${slot.startsAt}" aria-label="${dayLabel(slot.startsAt)}" aria-pressed="false">${i + 1}</button>`
             : `<span>${i + 1}</span>`;
         }).join("")}</div>
-        </section>
-        <section class="bk-hours"><h3>${dayLabel(selected)}</h3><div>
-        ${days
-          .get(day.getDate())!
-          .map(
-            (slot) =>
-              `<button data-time="${slot}" aria-pressed="false" aria-controls="bk-selection">${slotLabel(slot)}</button>`,
-          )
-          .join("")}
-        </div></section>
-        </div>
-        <div id="bk-selection"></div>`
-      : "<p>Aucune plage disponible pour cette durée. Essaie une durée plus courte.</p>";
-    calendar.querySelectorAll<HTMLButtonElement>("[data-step]").forEach(
-      (button) =>
-        (button.onclick = () => {
-          showSlots(
-            data,
-            durationMinutes,
-            slots.find((slot) => monthLabel(slot) === months[index + Number(button.dataset.step)]),
-          );
-          inside(".bk-grid [aria-pressed=true]").focus({ preventScroll: true });
-        }),
-    );
-    calendar.querySelectorAll<HTMLButtonElement>("[data-day]").forEach(
-      (button) =>
-        (button.onclick = () => {
-          showSlots(data, durationMinutes, Number(button.dataset.day));
-          inside(".bk-grid [aria-pressed=true]").focus();
-          inside(".bk-hours").scrollIntoView({ block: "nearest" });
-        }),
-    );
+      </section>
+      <section class="bk-hours"><h3>Choisis une date</h3><p>Tu pourras ensuite choisir la durée et l’heure de début.</p></section>
+      </div>
+      <div id="bk-selection"></div>`;
+    calendar.querySelectorAll<HTMLButtonElement>("[data-step]").forEach((button) => {
+      button.onclick = () => {
+        showCalendar(data, index + Number(button.dataset.step));
+        inside("[data-day]").focus({ preventScroll: true });
+      };
+    });
+    calendar.querySelectorAll<HTMLButtonElement>("[data-day]").forEach((button) => {
+      button.onclick = () => {
+        if (button.getAttribute("aria-pressed") === "true") return;
+        calendar
+          .querySelector('[data-day][aria-pressed="true"]')
+          ?.setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-pressed", "true");
+        const dayNumber = localDate(Number(button.dataset.day)).getDate();
+        showDurations(data, days.get(dayNumber)!);
+      };
+    });
+  }
+
+  function showDurations(data: Availability, slots: Availability["slots"]) {
+    const longest = Math.max(...slots.map((slot) => slot.maxMinutes));
+    const hours = inside<HTMLElement>(".bk-hours");
+    message.textContent = "";
+    inside<HTMLDivElement>("#bk-selection").replaceChildren();
+    hours.innerHTML = `<h3>${dayLabel(slots[0].startsAt)}</h3>
+          <label class="bk-duration">Durée
+            <select name="durationMinutes" required>
+              <option value="" disabled selected>Choisir…</option>
+              ${durations
+                .filter((minutes) => minutes <= longest)
+                .map((minutes) => `<option value="${minutes}">${durationLabel(minutes)}</option>`)
+                .join("")}
+            </select>
+          </label>
+          <div role="group" aria-label="Heure de début"></div>`;
+    const duration = hours.querySelector("select")!;
+    duration.onchange = () => showTimes(data, slots, Number(duration.value));
+    duration.focus({ preventScroll: true });
+    hours.scrollIntoView({ block: "nearest" });
+  }
+
+  function showTimes(data: Availability, slots: Availability["slots"], durationMinutes: number) {
+    message.textContent = "";
+    inside<HTMLDivElement>("#bk-selection").replaceChildren();
+    inside<HTMLDivElement>(".bk-hours > div").innerHTML = slots
+      .filter((slot) => slot.maxMinutes >= durationMinutes)
+      .map(
+        ({ startsAt }) =>
+          `<button data-time="${startsAt}" aria-pressed="false" aria-controls="bk-selection">${slotLabel(startsAt)}</button>`,
+      )
+      .join("");
     calendar.querySelectorAll<HTMLButtonElement>("[data-time]").forEach((button) => {
       button.onclick = () => {
         const previous = calendar.querySelector("[data-time][aria-pressed=true]");
@@ -417,7 +447,7 @@ export function setupBooking() {
     const displayName = data.invitee.name;
     const available = reminderTime(startsAt, data.now) !== null;
     const summary = `<div class="bk-details"><h3 tabindex="-1"></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong></div>`;
-    selection.innerHTML = `<div class="bk-columns">${summary}<div>${protectionQuestion}
+    selection.innerHTML = `<div class="bk-columns">${summary}<div>${bookingQuestions}
       <div data-followup hidden></div></div></div>`;
     const next = inside<HTMLDivElement>("[data-followup]");
     if (appointment) {
@@ -443,16 +473,16 @@ export function setupBooking() {
       form.onsubmit = (event) => {
         saveDraft();
         event.preventDefault();
-        if (protection === undefined) return;
+        const answers = readAnswers();
+        if (!answers) return;
         void run(async (signal) => {
           const result = await request<{ notified: boolean; smsOk: boolean }>(signal, {
             action: "book",
             startsAt,
             durationMinutes,
-            protection,
+            ...answers,
             ...draft,
           });
-          protection = undefined;
           page(
             "Invitation envoyée",
             `<div class="bk-summary"><h3></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong>
@@ -466,7 +496,7 @@ export function setupBooking() {
         });
       };
     }
-    requireProtection();
+    setupQuestions();
     const heading = inside<HTMLHeadingElement>(".bk-details h3");
     heading.textContent = "Avec " + (appointment?.withName ?? displayName);
     heading.focus({ preventScroll: true });
@@ -477,7 +507,6 @@ export function setupBooking() {
     if (!account || pending) return;
     appointment = undefined;
     draft = emptyForm();
-    protection = undefined;
     agenda = [];
     document.title = "Rendez-vous · Le camping à MJ";
     home.hidden = true;

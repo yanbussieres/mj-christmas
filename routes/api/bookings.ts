@@ -21,13 +21,18 @@ import {
 const token = z.uuidv4();
 const time = z.int().positive();
 const durationMinutes = z.int().refine((value) => durations.includes(value));
-const change = { token, startsAt: time, protection: z.boolean() };
+const answers = {
+  noPersonalQuestions: z.literal(true),
+  noPersonalDetails: z.literal(true),
+  protection: z.boolean(),
+};
+const change = { token, startsAt: time, ...answers };
 const request = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("book"),
     startsAt: time,
     durationMinutes,
-    protection: z.boolean(),
+    ...answers,
     note: z.string().trim().max(500),
     reminder: z.boolean(),
   }),
