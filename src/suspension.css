@@ -1,0 +1,61 @@
+.suspension {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 4svh, 48px);
+  background: #f9f5e9;
+  color: #193d33;
+  padding: 3vw;
+}
+.suspension h1 {
+  margin: 0;
+  font:
+    400 clamp(2rem, min(5.5vw, 8svh), 6rem) / 1.08 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+  text-align: center;
+  text-wrap: balance;
+}
+.suspension-player {
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  max-width: 145svh;
+  aspect-ratio: 816 / 412;
+}
+.suspension-player button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.suspension-player .playback,
+.suspension video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.suspension-player .sound {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 65%);
+  color: white;
+}
+.suspension-player .sound:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+.sound.enabled .muted,
+.sound:not(.enabled) .audible {
+  display: none;
+}

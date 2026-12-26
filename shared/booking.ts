@@ -1,6 +1,7 @@
 import { TZDateMini } from "@date-fns/tz";
 
 export const bookingPath = "/rendez-vous";
+export const calendarPath = "/rdv";
 export const hosts = ["MJ", "Yan"] as const;
 export type Host = (typeof hosts)[number];
 export const schedule = {

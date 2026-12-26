@@ -1,5 +1,5 @@
 import {
-  bookingPath,
+  calendarPath,
   appointmentRange,
   durations,
   durationLabel,
@@ -94,7 +94,7 @@ async function request<T>(signal: AbortSignal, body?: object): Promise<T> {
 }
 
 export function isBookingRoute() {
-  return location.pathname === bookingPath || location.pathname === bookingPath + "/";
+  return location.pathname === calendarPath || location.pathname === calendarPath + "/";
 }
 
 export function setupBooking() {
@@ -335,7 +335,7 @@ export function setupBooking() {
 
   function calendarPage(data: Availability) {
     const controls =
-      (agenda.length ? `<a class="bk-link" href="${bookingPath}">← Mes rendez-vous</a>` : "") +
+      (agenda.length ? `<a class="bk-link" href="${calendarPath}">← Mes rendez-vous</a>` : "") +
       "<strong>Invitation privée pour <span data-invitee></span></strong>";
     page(
       "On se voit quand?",
@@ -507,7 +507,7 @@ export function setupBooking() {
             "Invitation envoyée",
             `<div class="bk-summary"><h3></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong>
           <p>La plage est réservée. Seule la personne invitée peut répondre depuis son compte.</p>
-          <a class="button green" href="${bookingPath}">Mes rendez-vous</a></div>`,
+          <a class="button green" href="${calendarPath}">Mes rendez-vous</a></div>`,
           );
           inside("h3").textContent = "Avec " + displayName;
 
@@ -547,7 +547,7 @@ export function setupBooking() {
     const invitation = new URLSearchParams(location.hash.slice(1)).get("invitation");
     if (invitation) {
       // Accept old links from the home page as well. Keep the token out of browser history.
-      history.replaceState(null, "", bookingPath);
+      history.replaceState(null, "", calendarPath);
       dismiss();
       open(invitation);
     } else if (isBookingRoute()) {
