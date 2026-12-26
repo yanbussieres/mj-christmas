@@ -67,6 +67,7 @@ const startsAt = Date.parse("2026-12-12T05:00Z"),
 const durationMinutes = 240;
 const book = {
   action: "book",
+  protection: false,
   durationMinutes,
   note: "Salut",
   startsAt,
@@ -152,7 +153,7 @@ describe("durées et plages continues", () => {
       await post({ action: "alternatives", token })
     ).json()) as Availability;
     expect(alternatives.slots).toContainEqual({ startsAt: next, maxMinutes: 1200 });
-    const move = { action: "reschedule", token, startsAt, next };
+    const move = { action: "reschedule", protection: true, token, startsAt, next };
     expect((await post(move)).status).toBe(400);
     expect((await post({ ...move, durationMinutes: 360 })).status).toBe(400);
     expect((await post({ ...move, durationMinutes: 1440 })).status).toBe(409);
@@ -169,6 +170,122 @@ describe("durées et plages continues", () => {
 });
 
 describe("rendez-vous privés", () => {
+  it.each([config.MJ_EMAIL, config.OWNER_EMAIL])(
+    "exige les deux réponses lorsque %s invite",
+    async (email) => {
+      session.email = email;
+      for (const protection of [undefined, null, "non", [true, false]])
+        expect((await post({ ...book, protection })).status).toBe(400);
+      expect((await post({ ...book, guestProtection: true })).status).toBe(400);
+      expect((await post(book)).status).toBe(201);
+      const host = link(1),
+        guest = link(0);
+      const view = async (token: string) => (await post({ action: "view", token })).json();
+      expect(await view(host)).toMatchObject({
+        status: "waiting",
+        protection: { mine: false, theirs: null },
+      });
+      expect(await (await app.request("/")).text()).not.toContain("protection");
+      session.email = email === config.MJ_EMAIL ? config.OWNER_EMAIL : config.MJ_EMAIL;
+      expect((await post({ action: "view", token: host })).status).toBe(404);
+      const confirm = { action: "confirm", startsAt, token: guest };
+      expect((await post(confirm)).status).toBe(400);
+      expect((await post({ ...confirm, action: "reschedule", next, durationMinutes })).status).toBe(
+        400,
+      );
+      expect((await post({ ...confirm, protection: false, hostProtection: true })).status).toBe(
+        400,
+      );
+      expect(await view(guest)).toMatchObject({
+        status: "respond",
+        protection: { mine: null, theirs: false },
+      });
+      expect(await (await post({ ...confirm, protection: true })).json()).toMatchObject({
+        status: "confirmed",
+        protection: { mine: true, theirs: false },
+      });
+      session.email = email;
+      expect(await view(host)).toMatchObject({
+        status: "confirmed",
+        protection: { mine: false, theirs: true },
+      });
+      expect(JSON.stringify(mail.mock.calls)).not.toMatch(/protection|condom|pénétration/i);
+    },
+  );
+  it("conserve les confirmations antérieures et exige deux réponses pour chaque nouvelle plage", async () => {
+    await post(book);
+    const host = link(1),
+      guest = link(0);
+    sqlite.exec(
+      "UPDATE bookings SET awaiting = 'none', host_protection = NULL, guest_protection = NULL",
+    );
+    expect(await (await post({ action: "view", token: host })).json()).toMatchObject({
+      status: "confirmed",
+      protection: { mine: null, theirs: null },
+    });
+    const move = {
+      action: "reschedule",
+      startsAt,
+      next,
+      durationMinutes,
+      token: host,
+      protection: false,
+    };
+    expect(await (await post(move)).json()).toMatchObject({
+      status: "waiting",
+      protection: { mine: false, theirs: null },
+    });
+    session.email = config.OWNER_EMAIL;
+    expect(
+      await (
+        await post({ action: "confirm", token: guest, startsAt: next, protection: true })
+      ).json(),
+    ).toMatchObject({ status: "confirmed", protection: { mine: true, theirs: false } });
+    expect(
+      await (
+        await post({ ...move, token: guest, startsAt: next, next: later, protection: true })
+      ).json(),
+    ).toMatchObject({ status: "waiting", protection: { mine: true, theirs: null } });
+    mail.mockClear();
+    await runCron(cutoff(later));
+    expect(mail).not.toHaveBeenCalled();
+  });
+  it("garde la plage fixe sans annoncer de confirmation si une réponse manque", async () => {
+    await post(book);
+    const host = link(1),
+      guest = link(0);
+    mail.mockClear();
+    vi.setSystemTime(cutoff(startsAt));
+    await runCron(Date.now());
+    expect(mail).not.toHaveBeenCalled();
+    expect(await (await post({ action: "view", token: host })).json()).toMatchObject({
+      status: "waiting",
+      canReschedule: false,
+    });
+    session.email = config.OWNER_EMAIL;
+    expect(await (await post({ action: "view", token: guest })).json()).toMatchObject({
+      status: "respond",
+      canReschedule: false,
+    });
+    expect(
+      (
+        await post({
+          action: "reschedule",
+          token: guest,
+          startsAt,
+          next,
+          durationMinutes,
+          protection: false,
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      await (await post({ action: "confirm", token: guest, startsAt, protection: false })).json(),
+    ).toMatchObject({ status: "confirmed", protection: { mine: false, theirs: false } });
+    await runCron(Date.now());
+    await runCron(Date.now());
+    expect(mail).toHaveBeenCalledTimes(2);
+  });
   it("interdit la consultation et les envois si le courriel du compte n’est pas vérifié", async () => {
     await post(book);
     const token = link(0);
@@ -235,8 +352,8 @@ describe("rendez-vous privés", () => {
       for (const request of [
         { action: "view" },
         { action: "alternatives" },
-        { action: "confirm", startsAt },
-        { action: "reschedule", durationMinutes, startsAt, next },
+        { action: "confirm", protection: true, startsAt },
+        { action: "reschedule", protection: true, durationMinutes, startsAt, next },
       ])
         expect((await post({ ...request, token: wrong })).status).toBe(404);
     }
@@ -249,7 +366,13 @@ describe("rendez-vous privés", () => {
     const guest = link(0),
       host = link(1);
     session.email = config.OWNER_EMAIL;
-    const proposal = { action: "reschedule", durationMinutes, token: guest, startsAt };
+    const proposal = {
+      action: "reschedule",
+      protection: true,
+      durationMinutes,
+      token: guest,
+      startsAt,
+    };
     expect((await post({ ...proposal, action: "cancel" })).status).toBe(400);
     expect((await post(proposal)).status).toBe(400);
     expect((await post({ ...proposal, next: startsAt })).status).toBe(409);
@@ -258,14 +381,18 @@ describe("rendez-vous privés", () => {
     expect((await post({ ...proposal, next })).status).toBe(200);
     expect(await available()).toContain(startsAt);
     expect(await available()).not.toContain(next);
-    expect((await post({ action: "confirm", startsAt: next, token: guest })).status).toBe(403);
+    expect(
+      (await post({ action: "confirm", protection: true, startsAt: next, token: guest })).status,
+    ).toBe(403);
     session.email = config.MJ_EMAIL;
-    expect((await post({ action: "confirm", startsAt, token: host })).status).toBe(409);
+    expect(
+      (await post({ action: "confirm", protection: true, startsAt, token: host })).status,
+    ).toBe(409);
     expect((await post({ ...proposal, startsAt: next, next: startsAt, token: host })).status).toBe(
       200,
     );
     session.email = config.OWNER_EMAIL;
-    const confirm = { action: "confirm", token: guest, startsAt };
+    const confirm = { action: "confirm", protection: true, token: guest, startsAt };
     expect((await post(confirm)).status).toBe(200);
     expect((await post(confirm)).status).toBe(200);
     expect(mail).toHaveBeenCalledTimes(10);
@@ -275,7 +402,14 @@ describe("rendez-vous privés", () => {
     await post(book);
     await post({ ...book, startsAt: later, reminder: false });
     session.email = config.OWNER_EMAIL;
-    await post({ action: "reschedule", durationMinutes, token: link(0), startsAt, next });
+    await post({
+      action: "reschedule",
+      protection: true,
+      durationMinutes,
+      token: link(0),
+      startsAt,
+      next,
+    });
     mail.mockClear();
     await runCron(startsAt - 12 * 3600000);
     expect(mail).not.toHaveBeenCalled();
@@ -298,9 +432,16 @@ describe("Telnyx booking notifications", () => {
     config.TELNYX_API_KEY = "fake";
     expect((await post(book)).status).toBe(201);
     session.email = config.OWNER_EMAIL;
-    await post({ action: "reschedule", durationMinutes, token: link(0), startsAt, next });
+    await post({
+      action: "reschedule",
+      protection: true,
+      durationMinutes,
+      token: link(0),
+      startsAt,
+      next,
+    });
     session.email = config.MJ_EMAIL;
-    await post({ action: "confirm", token: link(1), startsAt: next });
+    await post({ action: "confirm", protection: true, token: link(1), startsAt: next });
     await runCron(next - 12 * 3600000);
     expect(smsFetch).toHaveBeenCalledTimes(8);
     const texts = [];
@@ -312,7 +453,7 @@ describe("Telnyx booking notifications", () => {
       expect(from).toEqual(config.TELNYX_FROM_NUMBER);
       expect([config.MJ_SMS_NUMBER, "+15815550123"]).toContain(to);
       expect(text).toContain("STOP");
-      expect(text).not.toMatch(/invitation=|Alice|Salut|example.com/);
+      expect(text).not.toMatch(/invitation=|Alice|Salut|example.com|protection|condom|pénétration/);
       if (to === "+15815550123") texts.push(text);
     }
     expect(texts).toEqual(
@@ -342,9 +483,11 @@ describe("profils de rendez-vous", () => {
     });
     config.TELNYX_API_KEY = "fake";
     await post(book);
+    session.email = config.OWNER_EMAIL;
+    await post({ action: "confirm", protection: true, token: link(0), startsAt });
     await runCron(startsAt - 12 * hour);
     await runCron(cutoff(startsAt));
-    expect(capture).toHaveBeenCalledTimes(7);
+    expect(capture).toHaveBeenCalledTimes(9);
     for (const [url, options] of capture.mock.calls) {
       expect(url).toBe("http://localhost/__dev/sms");
       expect(options?.headers).not.toHaveProperty("Authorization");
@@ -386,8 +529,8 @@ describe("profils de rendez-vous", () => {
     await runCron(next - 12 * hour);
     await runCron(cutoff(startsAt));
     await runCron(cutoff(next));
-    // Two invitations, two reminders and two final notices for Yan only.
-    expect(smsFetch).toHaveBeenCalledTimes(6);
+    // Only Yan receives the invitations and reminders. Neither booking is confirmed.
+    expect(smsFetch).toHaveBeenCalledTimes(4);
     for (const [, options] of smsFetch.mock.calls)
       expect(options?.body).toContain(config.OWNER_SMS_NUMBER);
   });

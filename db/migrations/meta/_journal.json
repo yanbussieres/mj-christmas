@@ -43,6 +43,13 @@
       "when": 1798260043978,
       "tag": "20261226044043_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798263974890,
+      "tag": "20261226054614_regular_wolfpack",
+      "breakpoints": true
     }
   ]
 }

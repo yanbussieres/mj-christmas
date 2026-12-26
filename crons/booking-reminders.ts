@@ -16,9 +16,14 @@ async function sendFinalNotices(role: Role, now: number, horizon: number) {
   const field = role === "guest" ? "guestFinalAt" : "hostFinalAt";
   const claimed = await db
     .update(bookings)
-    .set({ awaiting: "none", remindAt: null, [field]: now + retryDelay })
+    .set({ remindAt: null, [field]: now + retryDelay })
     .where(
-      and(gt(bookings.startsAt, now), lte(bookings.startsAt, horizon), lte(bookings[field], now)),
+      and(
+        gt(bookings.startsAt, now),
+        lte(bookings.startsAt, horizon),
+        eq(bookings.awaiting, "none"),
+        lte(bookings[field], now),
+      ),
     )
     .returning();
   for (const booking of claimed) {

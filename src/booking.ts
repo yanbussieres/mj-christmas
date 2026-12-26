@@ -30,10 +30,16 @@ const slotLabel = (time: number) =>
   timeLabel(time) === timeLabel(time - 3600000) || timeLabel(time) === timeLabel(time + 3600000)
     ? timeWithZone(time)
     : timeLabel(time);
-const policy =
-  "Le rendez-vous devient définitif " +
-  schedule.cutoffHours +
-  " h avant le début, même sans réponse.";
+const policy = `<strong>Heure fixe ${schedule.cutoffHours} h avant, même sans réponse.</strong> Deux réponses pour confirmer.`;
+const protectionQuestion = `
+  <fieldset class="bk-protection" aria-describedby="bk-context bk-privacy">
+    <legend>Protection?</legend>
+    <p id="bk-context">Protection s’il y a eu pénétration sans condom avec un autre partenaire. L’amour oral est exclu.</p>
+    <div>${["Oui", "Non"].map((label) => `<label><input type="radio" name="protection" value="${label}" required autocomplete="off">${label}</label>`).join("")}</div>
+    <small id="bk-privacy">Réponses visibles seulement par Yan et Marie-Jade dans ce rendez-vous.</small>
+  </fieldset>`;
+const answerLabel = (answer: boolean | null) =>
+  answer === null ? "En attente" : answer ? "Oui" : "Non";
 const warning = "Un courriel n’a pas pu être envoyé. Communique avec l’autre personne.";
 const smsWarning = "Le rendez-vous est enregistré, mais l’envoi du texto n’a pas pu être confirmé.";
 const emptyForm = () => ({ note: "", reminder: true });
@@ -81,6 +87,7 @@ export function setupBooking() {
   let token = "";
   let appointment: Appointment | undefined;
   let draft = emptyForm();
+  let protection: boolean | undefined;
   let pending: AbortController | undefined;
 
   function page(heading: string, html: string) {
@@ -123,54 +130,85 @@ export function setupBooking() {
     body.replaceChildren();
     token = "";
     draft = emptyForm();
+    protection = undefined;
     appointment = undefined;
   }
+  function requireProtection() {
+    const next = inside<HTMLDivElement>("[data-followup]");
+    next.hidden = protection === undefined;
+    calendar.querySelectorAll<HTMLInputElement>('[name="protection"]').forEach((radio) => {
+      const answer = radio.value === "Oui";
+      radio.checked = protection === answer;
+      radio.onchange = () => {
+        protection = answer;
+        next.hidden = false;
+        next.scrollIntoView({ block: "nearest" });
+      };
+    });
+  }
+
   function manage(info: Appointment) {
     appointment = info;
-
     const confirmed = info.status === "confirmed";
     const waiting = info.status === "waiting";
+    const respond = info.status === "respond";
     page(
       confirmed ? "Rendez-vous confirmé" : waiting ? "En attente de réponse" : "Ton invitation",
       `
       <div class="bk-summary"><h3></h3><strong>${appointmentRange(info.startsAt, info.durationMinutes)}</strong>
+      ${
+        confirmed && info.protection.mine === null
+          ? ""
+          : `<div class="bk-answers">${respond ? "" : "<strong>Protection</strong>"}
+        ${respond && info.protection.mine === null ? "" : `<span>Toi · ${answerLabel(info.protection.mine)}</span>`}
+        <span>${respond ? "Protection · " : ""}<span data-other></span> · ${answerLabel(info.protection.theirs)}</span>
+      </div>`
+      }
       <p>${
         waiting
           ? "La plage est réservée en attendant une réponse."
-          : info.editable
-            ? "Tu peux " +
-              (confirmed ? "modifier l’heure" : "confirmer ou proposer une autre heure") +
-              " avant le " +
-              appointmentDate(cutoff(info.startsAt)) +
-              "."
-            : "Il n’est plus possible d’annuler ou de déplacer ce rendez-vous. À bientôt!"
+          : info.canReschedule
+            ? "Tu peux modifier l’heure jusqu’au " + appointmentDate(cutoff(info.startsAt)) + "."
+            : "L’heure est fixe."
       }</p>
-      ${
-        info.editable
-          ? `
-        ${!confirmed ? '<button class="bk-primary" data-confirm>Confirmer ma présence</button>' : ""}
-        <button class="bk-outline" data-move>${confirmed ? "Annuler et replanifier" : "Décliner et proposer une autre heure"}</button>
-        <small>Pour annuler, tu dois proposer une nouvelle plage.</small>`
-          : '<a class="button green" href="/">Retour à l’accueil</a>'
-      }
+      ${respond ? protectionQuestion : ""}
+      <div class="bk-review" data-followup ${respond ? "hidden" : ""}>
+        ${respond ? '<button class="bk-primary" data-confirm>Confirmer ma présence</button>' : ""}
+        ${
+          info.canReschedule
+            ? `
+          <button class="bk-outline" data-move>${confirmed ? "Annuler et replanifier" : "Décliner et proposer une autre heure"}</button>
+          <small>Pour annuler, tu dois proposer une nouvelle plage.</small>`
+            : !respond
+              ? '<a class="button green" href="/">Retour à l’accueil</a>'
+              : ""
+        }
+      </div>
       </div>`,
     );
     inside("h3").textContent = "Avec " + info.withName;
+    const other = calendar.querySelector("[data-other]");
+    if (other) other.textContent = info.withName;
     if (info.notified === false) message.textContent = warning;
     else if (info.smsOk === false) message.textContent = smsWarning;
-    if (!info.editable) return;
-    if (!confirmed) inside("[data-confirm]").onclick = () => change();
-    inside("[data-move]").onclick = () => loadSlots();
+    if (respond) {
+      requireProtection();
+      inside("[data-confirm]").onclick = () => change();
+    }
+    if (info.canReschedule) inside("[data-move]").onclick = () => loadSlots();
   }
 
   function change(proposal?: { next: number; durationMinutes: number }) {
+    if (protection === undefined) return;
     void run(async (signal) => {
       const updated = await request<Appointment>(signal, {
         action: proposal ? "reschedule" : "confirm",
         token,
         startsAt: appointment!.startsAt,
+        protection,
         ...proposal,
       });
+      protection = undefined;
       manage(updated);
     });
   }
@@ -313,18 +351,20 @@ export function setupBooking() {
     const displayName = data.invitee.name;
     const available = reminderTime(startsAt, data.now) !== null;
     const summary = `<div class="bk-details"><h3 tabindex="-1"></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong></div>`;
+    selection.innerHTML = `<div class="bk-columns">${summary}<div>${protectionQuestion}
+      <div data-followup hidden></div></div></div>`;
+    const next = inside<HTMLDivElement>("[data-followup]");
     if (appointment) {
-      selection.innerHTML = `<div class="bk-columns">${summary}<div class="bk-review">
+      next.innerHTML = `<div class="bk-review">
         <p>Le rendez-vous du ${appointmentRange(appointment.startsAt, appointment.durationMinutes)} sera annulé. L’autre personne recevra la nouvelle proposition.</p>
-        <button class="bk-primary" data-propose>Annuler et proposer cette heure</button></div></div>`;
+        <button class="bk-primary" data-propose>Annuler et proposer cette heure</button></div>`;
       inside("[data-propose]").onclick = () => change({ next: startsAt, durationMinutes });
     } else {
-      selection.innerHTML = `<div class="bk-columns">${summary}
-        <form><label>Un petit mot (facultatif)<textarea name="note" maxlength="500" rows="3"></textarea></label>
+      next.innerHTML = `<form><label>Un petit mot (facultatif)<textarea name="note" maxlength="500" rows="3"></textarea></label>
         <label class="bk-check" ${available ? "" : "hidden"}><input name="reminder" type="checkbox"> Activer le rappel ${schedule.reminderHours} h avant</label>
         ${available ? "" : "<small>Il reste moins de " + schedule.reminderHours + " h. Le rappel ne sera pas envoyé.</small>"}
         <button class="bk-primary">Envoyer l’invitation</button>
-        <small>Pour décliner, il faudra proposer une autre heure.</small></form></div>`;
+        <small>Pour décliner, il faudra proposer une autre heure.</small></form>`;
       const form = inside<HTMLFormElement>("form");
       const note = inside<HTMLTextAreaElement>("[name=note]");
       const reminder = inside<HTMLInputElement>("[name=reminder]");
@@ -337,13 +377,16 @@ export function setupBooking() {
       form.onsubmit = (event) => {
         saveDraft();
         event.preventDefault();
+        if (protection === undefined) return;
         void run(async (signal) => {
           const result = await request<{ notified: boolean; smsOk: boolean }>(signal, {
             action: "book",
             startsAt,
             durationMinutes,
+            protection,
             ...draft,
           });
+          protection = undefined;
           page(
             "Invitation envoyée",
             `<div class="bk-summary"><h3></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong>
@@ -357,6 +400,7 @@ export function setupBooking() {
         });
       };
     }
+    requireProtection();
     const heading = inside<HTMLHeadingElement>(".bk-details h3");
     heading.textContent = "Avec " + (appointment?.withName ?? displayName);
     heading.focus({ preventScroll: true });
@@ -367,6 +411,7 @@ export function setupBooking() {
     if (!account || pending) return;
     appointment = undefined;
     draft = emptyForm();
+    protection = undefined;
     token = link;
     document.title = "Rendez-vous · Le camping à MJ";
     home.hidden = true;

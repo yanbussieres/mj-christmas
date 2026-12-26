@@ -14,7 +14,7 @@ Cloudflare AI Gateway `mj-christmas` sert les appels natifs `void/ai`. Pour les 
 
 ## Rendez-vous privés
 
-Seuls les comptes vérifiés de Marie-Jade et de Yan peuvent consulter le calendrier et s’inviter. Le lien « Rendez-vous » dans l’en-tête et le bouton « Prendre rendez-vous » sur l’accueil ouvrent [la page du calendrier privé](https://camping.christmas/rendez-vous). Le lien direct demande une connexion avant d’afficher les disponibilités communes. Choisis une durée et une heure de début, ajoute un mot au besoin et envoie l’invitation. L’autre compte est toujours le destinataire.
+Seuls les comptes vérifiés de Marie-Jade et de Yan peuvent consulter le calendrier et s’inviter. Le lien « Rendez-vous » dans l’en-tête et le bouton « Prendre rendez-vous » sur l’accueil ouvrent [la page du calendrier privé](https://camping.christmas/rendez-vous). Le lien direct demande une connexion avant d’afficher les disponibilités communes. Choisis une durée et une heure de début, réponds à la question « Protection? », ajoute un mot au besoin et envoie l’invitation. L’autre compte est toujours le destinataire.
 
 Le serveur associe chaque compte à un numéro canadien fixe. Le formulaire ne permet de choisir ni l’expéditeur ni le destinataire. Connaître un numéro ou recevoir un lien transféré ne donne aucun accès. Le lien exige la session du compte auquel il est destiné.
 
@@ -33,9 +33,7 @@ stateDiagram-v2
     Hote --> Accepte : Acceptation
     Accepte --> Hote : La personne invitée propose un changement
     Accepte --> Invite : L’hôte propose un changement
-    Invite --> Definitif : 4 h avant
-    Hote --> Definitif : 4 h avant
-    Accepte --> Definitif : 4 h avant
+    Accepte --> Definitif : À partir de 4 h avant le début
     Definitif --> [*] : Début du rendez-vous
 ```
 
@@ -45,7 +43,8 @@ stateDiagram-v2
 - Une réservation occupe toute sa durée pour les deux comptes. Deux rendez-vous peuvent se suivre sans pause. La nouvelle proposition peut modifier la durée et doit déplacer le début. Les anciennes réservations gardent leurs 30 minutes jusqu’à un déplacement.
 - Chaque personne reçoit son propre lien privé par courriel. Seule la personne qui reçoit une proposition peut l’accepter. Décliner exige une nouvelle plage libre. La réservation change en une seule écriture D1. Si la nouvelle plage est prise, la précédente reste réservée.
 - Le rappel facultatif part 12 h avant, uniquement si cette échéance est encore à venir. Une nouvelle proposition déplace le rappel.
-- Quatre heures avant le début, la dernière plage réservée devient définitive, même sans réponse. Le serveur refuse alors les modifications. Chaque personne reçoit une confirmation finale, même si elle avait déjà accepté ou désactivé le rappel.
+- Quatre heures avant le début, l’heure devient fixe, même sans réponse. La plage reste réservée. Chaque personne peut encore répondre jusqu’au début. La confirmation finale exige les deux réponses.
+- Chacun choisit « Oui » ou « Non » avant d’envoyer sa proposition ou de confirmer. Les deux choix sont valides. Les rendez-vous déjà confirmés le restent. Une nouvelle heure exige deux nouvelles réponses. Les réponses sont enregistrées avec le rendez-vous et visibles uniquement par les deux comptes vérifiés via leur lien privé. Aucun avis par courriel ou texto ne contient ces réponses.
 - La tâche `crons/booking-reminders.ts` vérifie les avis toutes les cinq minutes. En cas d’échec de la confirmation finale, elle reprend l’envoi seulement pour le destinataire concerné. Elle supprime les réservations 24 h après la fin.
 
 ### Profils et avis

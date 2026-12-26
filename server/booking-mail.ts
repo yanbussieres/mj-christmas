@@ -69,7 +69,7 @@ async function sendBookingEmail(
           : "En attente de la réponse de l’autre personne.",
       "Le " +
         appointmentDate(cutoff(startsAt)) +
-        " (heure du Québec), ce rendez-vous deviendra définitif, même sans réponse.",
+        " (heure du Québec), l’heure sera fixe, même sans réponse. Deux réponses sont requises pour confirmer une nouvelle proposition.",
       "",
       "Ton lien privé",
       "https://camping.christmas" +

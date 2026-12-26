@@ -19,7 +19,8 @@ export type Interval = { startsAt: number; durationMinutes: number };
 export type Appointment = Interval & {
   host: Host;
   status: "confirmed" | "waiting" | "respond";
-  editable: boolean;
+  canReschedule: boolean;
+  protection: { mine: boolean | null; theirs: boolean | null };
   notified?: boolean;
   smsOk?: boolean;
   withName: string;

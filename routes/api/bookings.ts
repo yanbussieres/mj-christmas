@@ -19,12 +19,13 @@ import {
 const token = z.uuidv4();
 const time = z.int().positive();
 const durationMinutes = z.int().refine((value) => durations.includes(value));
-const change = { token, startsAt: time };
+const change = { token, startsAt: time, protection: z.boolean() };
 const request = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("book"),
     startsAt: time,
     durationMinutes,
+    protection: z.boolean(),
     note: z.string().trim().max(500),
     reminder: z.boolean(),
   }),
@@ -35,19 +36,22 @@ const request = z.discriminatedUnion("action", [
 ]);
 
 async function summary(
-  { host, startsAt, awaiting, durationMinutes }: Booking,
+  { host, startsAt, awaiting, durationMinutes, hostProtection, guestProtection }: Booking,
   role: "guest" | "host",
 ): Promise<Appointment> {
   const locked = Date.now() >= cutoff(startsAt);
-  const status =
-    locked || awaiting === "none" ? "confirmed" : awaiting === role ? "respond" : "waiting";
+  const mine = role === "host" ? hostProtection : guestProtection;
+  const theirs = role === "host" ? guestProtection : hostProtection;
+  // Previously accepted appointments stay confirmed without inventing answers.
+  const status = awaiting === "none" ? "confirmed" : awaiting === role ? "respond" : "waiting";
   return {
     host,
     startsAt,
     durationMinutes,
     status,
     withName: (await profileFor(role === "host" ? other(host) : host)).name,
-    editable: status !== "waiting" && !locked,
+    protection: { mine, theirs },
+    canReschedule: status !== "waiting" && !locked,
   };
 }
 
@@ -101,6 +105,7 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
         host,
         startsAt,
         durationMinutes,
+        hostProtection: data.protection,
         note,
         reminder,
         token: crypto.randomUUID(),
@@ -147,11 +152,10 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
   if (data.action === "view") return c.json(info);
   if (info.status === "waiting")
     return c.json({ error: "L’autre personne doit répondre à ta proposition." }, 403);
-  if (Date.now() >= cutoff(row.startsAt))
+  if (data.action !== "confirm" && !info.canReschedule)
     return c.json(
       {
-        error:
-          "Ton rendez-vous est confirmé. Il n’est plus possible de l’annuler ou de le déplacer.",
+        error: "Il n’est plus possible de déplacer ce rendez-vous.",
       },
       403,
     );
@@ -163,10 +167,17 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
     eq(bookings.startsAt, row.startsAt),
     eq(bookings.awaiting, row.awaiting),
   );
+  const answer =
+    role === "host" ? { hostProtection: data.protection } : { guestProtection: data.protection };
+  const otherRole = role === "host" ? "guest" : "host";
   let updated;
   if (data.action === "confirm") {
     if (info.status === "confirmed") return c.json(info);
-    [updated] = await db.update(bookings).set({ awaiting: "none" }).where(current).returning();
+    [updated] = await db
+      .update(bookings)
+      .set({ ...answer, awaiting: info.protection.theirs === null ? otherRole : "none" })
+      .where(current)
+      .returning();
   } else {
     if (data.next === row.startsAt || !bookingSlots(now).includes(data.next))
       return c.json({ error: conflict }, 409);
@@ -176,7 +187,10 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
       .set({
         startsAt: data.next,
         durationMinutes: data.durationMinutes,
-        awaiting: role === "guest" ? "host" : "guest",
+        // The other participant must answer again for the new time.
+        hostProtection: role === "host" ? data.protection : null,
+        guestProtection: role === "guest" ? data.protection : null,
+        awaiting: otherRole,
         remindAt: row.reminder ? reminderTime(data.next, now) : null,
       })
       .where(current)
@@ -184,13 +198,19 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
     if (!updated) return c.json({ error: conflict }, 409);
   }
   if (!updated) return c.json({ error: stale }, 409);
+  const result = await summary(updated, role);
+  // Once the time is locked, the scheduled final notice handles delivery.
+  if (data.action === "confirm" && result.status === "confirmed" && !result.canReschedule)
+    return c.json(result);
   const old = data.action === "reschedule" ? row.startsAt : undefined;
+  const event =
+    data.action === "confirm" && result.status !== "confirmed" ? "reminder" : data.action;
   const notices = await Promise.all([
-    notifyBooking(updated, "guest", data.action, old),
-    notifyBooking(updated, "host", data.action, old),
+    notifyBooking(updated, "guest", event, old),
+    notifyBooking(updated, "host", event, old),
   ]);
   return c.json({
-    ...(await summary(updated, role)),
+    ...result,
     notified: notices.every((n) => n.notified),
     smsOk: notices.every((n) => n.smsOk),
   });

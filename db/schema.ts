@@ -72,6 +72,8 @@ export const bookings = sqliteTable("bookings", {
   host: text("host", { enum: hosts }).notNull(),
   token: text("token").notNull().unique(),
   hostToken: text("host_token").notNull().unique(),
+  hostProtection: integer("host_protection", { mode: "boolean" }),
+  guestProtection: integer("guest_protection", { mode: "boolean" }),
   note: text("note").notNull(),
   awaiting: text("awaiting", { enum: ["guest", "host", "none"] })
     .notNull()
