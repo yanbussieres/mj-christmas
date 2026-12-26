@@ -145,9 +145,9 @@ summary:focus-visible {
   background: #dfb854;
   border-radius: 45% 45% 50% 50%;
   box-shadow: 0 0 14px #dfb85480;
-  transform: rotate(calc((var(--i) - 12)*2deg));
+  transform: rotate(calc((var(--i) - 12) * 2deg));
   animation: glow 3s ease-in-out infinite;
-  animation-delay: calc(var(--i)*-0.17s);
+  animation-delay: calc(var(--i) * -0.17s);
 }
 .bulb:nth-child(3n) {
   background: #dc6d5d;

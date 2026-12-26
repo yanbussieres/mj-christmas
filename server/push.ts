@@ -1,3 +1,4 @@
+import { sessionTable, userTable } from "@auth-schema";
 import { generateRequestDetails } from "web-push";
 import { z } from "zod";
 import { db } from "void/db";
@@ -46,7 +47,6 @@ export async function subscriptionId(endpoint: string) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 async function activeSubscriptions() {
-  const { sessionTable, userTable } = await import("@auth-schema");
   return db
     .select({ entry: pushSubscriptions, email: userTable.email })
     .from(pushSubscriptions)
@@ -153,7 +153,6 @@ export async function saveSubscription(
 ) {
   const id = await subscriptionId(subscription.endpoint);
   // Prune revoked sessions for this account, without touching its other signed-in devices.
-  const { sessionTable } = await import("@auth-schema");
   const active = await db
     .select({ id: sessionTable.id })
     .from(sessionTable)

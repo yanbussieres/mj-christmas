@@ -1,3 +1,4 @@
+import { sessionTable, userTable } from "@auth-schema";
 import { queueActivity } from "../server/push";
 import { checkersActivity } from "../src/activity-state";
 import { getSession } from "void/auth";
@@ -11,7 +12,6 @@ import { checkersClientSchema, checkersServerSchema, type SavedGame } from "../s
 
 const connectionSchema = z.object({ sessionId: z.string(), userId: z.string() });
 async function liveSession(sessionId: string, userId: string) {
-  const { sessionTable, userTable } = await import("@auth-schema");
   return db
     .select({ email: userTable.email })
     .from(sessionTable)

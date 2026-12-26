@@ -1,3 +1,4 @@
+import { userTable } from "@auth-schema";
 import { bearerAuth } from "hono/bearer-auth";
 import { defineHandler } from "void";
 import { getAuth } from "void/auth";
@@ -12,7 +13,6 @@ export const POST = defineHandler(
     return bearerAuth({ token: env.ACCOUNT_SETUP_TOKEN })(context, next);
   },
   async (context) => {
-    const { userTable } = await import("@auth-schema");
     const auth = getAuth(context);
     const accounts = [
       { email: env.OWNER_EMAIL, name: "Yan" },

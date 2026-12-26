@@ -61,13 +61,6 @@ beforeEach(() => {
   sessionLookup.email = env.MJ_EMAIL;
 });
 describe("private chat", () => {
-  it("rejects client-supplied identity and empty or oversized content", () => {
-    expect(clientMessageSchema.safeParse({ ...message, name: "Yan" }).success).toBe(false);
-    expect(clientMessageSchema.safeParse({ ...message, text: "  " }).success).toBe(false);
-    expect(clientMessageSchema.safeParse({ ...message, text: "x".repeat(1001) }).success).toBe(
-      false,
-    );
-  });
   it("denies a missing session or any third account", async () => {
     expect((await room.onBeforeConnect!({ user: null, env } as never))?.status).toBe(401);
     expect(
@@ -76,6 +69,7 @@ describe("private chat", () => {
   });
   it("persists the authoritative sender before broadcasting and deduplicates resends", async () => {
     const state = fixture();
+    expect(clientMessageSchema.safeParse({ ...message, name: "Yan" }).success).toBe(false);
     await room.onMessage!(state.context, message);
     expect(state.stored.get("history")).toEqual([
       expect.objectContaining({

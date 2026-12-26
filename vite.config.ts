@@ -3,7 +3,8 @@ import { voidPlugin } from "void";
 import { smsInbox } from "./dev/sms-inbox";
 
 export default defineConfig({
-  plugins: [smsInbox, voidPlugin()],
+  // The unit tests mock Void bindings and do not need a development server.
+  plugins: process.env.VITEST ? [] : [smsInbox, voidPlugin()],
   environments: {
     client: {
       build: {

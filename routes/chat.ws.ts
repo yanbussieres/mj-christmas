@@ -1,3 +1,4 @@
+import { sessionTable, userTable } from "@auth-schema";
 import { queueActivity } from "../server/push";
 import { getSession } from "void/auth";
 import { db, and, eq, gt } from "void/db";
@@ -165,7 +166,6 @@ async function summonChef(context: ChatContext, trigger: ChatMessage) {
 }
 
 async function liveSession(sessionId: string, userId: string) {
-  const { sessionTable, userTable } = await import("@auth-schema");
   return db
     .select({ email: userTable.email })
     .from(sessionTable)

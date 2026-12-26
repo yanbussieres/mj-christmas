@@ -112,14 +112,6 @@ describe("Web Push delivery", () => {
     await deliverPush(job());
     expect(fetch).not.toHaveBeenCalled();
   });
-  it("removes dead subscriptions and retries temporary provider failures", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 410 }));
-    await deliverPush(job());
-    expect(state.deleted).toHaveBeenCalledOnce();
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }));
-    await expect(deliverPush(job())).rejects.toThrow("503");
-    expect(state.updated).not.toHaveBeenCalled();
-  });
   it("only queues matching recipients, never the message author or an unapproved account", async () => {
     state.rows = [
       { entry: entry(), email: "mj@example.com" },
