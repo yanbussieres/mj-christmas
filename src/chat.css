@@ -22,15 +22,8 @@
   color: #e2ecdf;
   font-size: 0.82rem;
 }
-.chat-chef-label,
 .chat-bot {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   white-space: nowrap;
-}
-.chat-bot {
-  gap: 3px;
   padding: 2px 6px;
   border-radius: 6px;
   background: #ffdf94;

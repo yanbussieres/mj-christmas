@@ -4,13 +4,8 @@ import { maleCanadianVoices } from "./canadian-voices";
 
 function chefLabel() {
   const label = document.createElement("span");
-  label.className = "chat-chef-label";
-  label.innerHTML = `Et-IA-nne <span class="chat-bot">
-    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-      <path d="M8 2v2M1 8v2m14-2v2" />
-      <rect x="2.5" y="4.5" width="11" height="9" rx="2.5" />
-      <path d="M6 8v1.5M10 8v1.5" />
-    </svg>Bot IA</span>`;
+  label.className = "chat-bot";
+  label.textContent = "🤖 etienne";
   return label;
 }
 
