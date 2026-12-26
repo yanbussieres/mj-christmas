@@ -2,6 +2,18 @@ import { connect } from "void/ws";
 import "./chat.css";
 import { maleCanadianVoices } from "./canadian-voices";
 
+function chefLabel() {
+  const label = document.createElement("span");
+  label.className = "chat-chef-label";
+  label.innerHTML = `Et-IA-nne <span class="chat-bot">
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+      <path d="M8 2v2M1 8v2m14-2v2" />
+      <rect x="2.5" y="4.5" width="11" height="9" rx="2.5" />
+      <path d="M6 8v1.5M10 8v1.5" />
+    </svg>Bot IA</span>`;
+  return label;
+}
+
 export function setupChat(
   panel: HTMLElement,
   userId: string,
@@ -27,7 +39,7 @@ export function setupChat(
     <button type="button" class="chat-voice-stop" hidden>Arrêter la voix</button>
     <form class="chat-form">
       <textarea id="chat-text" aria-label="Ton message" maxlength="1000" rows="1" required placeholder="Écris un message…" disabled></textarea>
-      <button class="chat-invite-chef" type="button" aria-label="Inviter @Et-IA-nne" title="Inviter @Et-IA-nne à répondre">
+      <button class="chat-invite-chef" type="button" aria-label="Inviter @Et-IA-nne, le bot IA" title="Inviter le bot IA Et-IA-nne à répondre">
         <span>Inviter </span>@<span>Et-IA-nne</span>
       </button>
       <button class="chat-send" type="submit" aria-label="Envoyer" disabled>
@@ -72,7 +84,7 @@ export function setupChat(
       person.textContent = name;
       return person;
     });
-    status.replaceChildren(...people, " · Et-IA-nne");
+    status.replaceChildren(...people, chefLabel());
     launcher.replaceChildren(...people.map((person) => person.cloneNode(true)));
   }
   showConnection("Connexion…");
@@ -299,7 +311,8 @@ export function setupChat(
             : "chat-theirs";
       item.dataset.sequence = String(message.sequence);
       const author = document.createElement("strong");
-      author.textContent = message.userId === "chef-etienne-ai" ? "Et-IA-nne" : message.name;
+      if (message.userId === "chef-etienne-ai") author.appendChild(chefLabel());
+      else author.textContent = message.name;
       const text = document.createElement("p");
       text.textContent = message.text;
       const time = document.createElement("time");

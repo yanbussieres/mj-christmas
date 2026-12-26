@@ -5,7 +5,7 @@ import { setupEtienneVideo } from "./etienne-video";
 import "@hyperframes/player";
 import type { HyperframesPlayer } from "@hyperframes/player";
 import { setupSudokus } from "./sudoku";
-import { setupAuthUI, openLogin, getCurrentUser } from "./auth-ui";
+import { setupAuthUI } from "./auth-ui";
 import { setupChat } from "./chat";
 import { setupActivityNotifications } from "./activity-notifications";
 import { setupCheckers } from "./checkers";
@@ -81,7 +81,7 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
   <div class="garland" aria-hidden="true">${lights}</div>
   <header class="site-header wrap">
     <a class="brand" href="/" aria-label="Le camping à MJ, accueil"><span class="brand-tree">♠</span><span>LE CAMPING À MJ<small>ÉDITION TRÈS, TRÈS FESTIVE</small></span></a>
-    <nav aria-label="Navigation principale"><a href="/#montage">Les souvenirs</a><a href="/#cadeaux">Les cadeaux</a><a href="/#jeux">Les jeux</a><a href="#jasette">La jasette</a>
+    <nav aria-label="Navigation principale"><a href="/#montage">Les souvenirs</a><a href="/#cadeaux">Les cadeaux</a><a href="/#jeux">Les jeux</a>
       <a href="${bookingPath}" data-booking hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>Rendez-vous</a>
     </nav>
     <button id="account-button" class="text-button">Se connecter</button>
@@ -299,11 +299,6 @@ chatDock.addEventListener("keydown", (event) => {
     chatSettings.open = false;
     chatSettings.querySelector("summary")!.focus();
   } else showChat(false);
-});
-document.querySelector('nav a[href="#jasette"]')!.addEventListener("click", (event) => {
-  event.preventDefault();
-  if (!getCurrentUser()) openLogin();
-  else showChat(true);
 });
 const campingGame = setupCampingGame(document.querySelector<HTMLElement>("#camping-game")!, {
   active: false,

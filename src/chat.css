@@ -15,8 +15,29 @@
   font-size: 1.15rem;
 }
 .chat-connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
   color: #e2ecdf;
   font-size: 0.82rem;
+}
+.chat-chef-label,
+.chat-bot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.chat-bot {
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #ffdf94;
+  color: #51350b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 #chat-toggle {
   display: flex;
@@ -35,6 +56,7 @@
 }
 #chat-people:not(:empty) {
   display: flex;
+  gap: 10px;
   margin-top: 2px;
   font-size: 0.75rem;
   font-weight: 500;
@@ -44,9 +66,6 @@
   align-items: center;
   gap: 4px;
   white-space: nowrap;
-}
-.chat-person + .chat-person {
-  padding-left: 10px;
 }
 .chat-person::before {
   content: "";
