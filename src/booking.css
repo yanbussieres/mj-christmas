@@ -258,6 +258,17 @@
 .bk-comparison b {
   font-size: 1.4rem;
 }
+.bk-result {
+  border-top: 1px solid #a5bca9;
+  padding-top: 10px;
+  font-size: 1.8rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.bk-result:empty {
+  display: none;
+}
+.booking [data-decision][hidden],
 .booking [data-followup][hidden] {
   display: none;
 }
@@ -302,6 +313,16 @@
 }
 .bk-summary p {
   color: var(--muted);
+}
+.bk-reply > fieldset {
+  max-width: 475px;
+  margin-inline: auto;
+}
+.bk-reply > .bk-protection {
+  text-align: center;
+}
+.bk-reply > [data-followup] {
+  scroll-margin-top: 16px;
 }
 .bk-summary {
   max-width: 475px;
