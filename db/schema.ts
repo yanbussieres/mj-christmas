@@ -1,5 +1,13 @@
 import { hosts } from "../shared/booking";
-import { integer, primaryKey, sqliteTable, text } from "void/schema-d1";
+import { sql } from "void/db";
+import {
+  integer,
+  primaryKey,
+  sqliteTable,
+  sqliteTrigger,
+  text,
+  type SQLiteTriggerRows,
+} from "void/schema-d1";
 
 export const sudokuProgress = sqliteTable(
   "sudoku_progress",
@@ -73,6 +81,35 @@ export const bookings = sqliteTable("bookings", {
   // Zero until the cutoff. A claim postpones retries, and null means sent.
   guestFinalAt: integer("guest_final_at").default(0),
   hostFinalAt: integer("host_final_at").default(0),
+});
+
+// Adjacent bookings are allowed. A rescheduled booking must not conflict with itself.
+function overlapsBooking(rows: SQLiteTriggerRows<typeof bookings, "insert" | "update">) {
+  const { NEW } = rows;
+  const excludeSelf =
+    "OLD" in rows ? sql`${bookings.startsAt} <> ${rows.OLD.startsAt} AND ` : sql.empty();
+  return sql`EXISTS (
+    SELECT 1 FROM ${bookings}
+    WHERE ${excludeSelf}${bookings.startsAt} < ${NEW.startsAt} + ${NEW.durationMinutes} * 60000
+      AND ${bookings.startsAt} + ${bookings.durationMinutes} * 60000 > ${NEW.startsAt}
+  )`;
+}
+
+export const bookingsNoOverlapInsert = sqliteTrigger("bookings_no_overlap_insert", {
+  on: bookings,
+  timing: "before",
+  event: "insert",
+  when: overlapsBooking,
+  run: () => sql`SELECT RAISE(IGNORE)`,
+});
+
+export const bookingsNoOverlapUpdate = sqliteTrigger("bookings_no_overlap_update", {
+  on: bookings,
+  timing: "before",
+  event: "update",
+  of: [bookings.startsAt, bookings.durationMinutes],
+  when: overlapsBooking,
+  run: () => sql`SELECT RAISE(IGNORE)`,
 });
 
 export const bookingProfiles = sqliteTable("booking_profiles", {

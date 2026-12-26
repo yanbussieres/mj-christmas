@@ -4,6 +4,7 @@ import type { CloudEnv } from "void";
 import { Hono, type Handler } from "hono";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { sendEmail } from "void/email";
+import journal from "../db/migrations/meta/_journal.json";
 import { GET as readProfile, POST as writeProfile } from "../routes/api/booking-profile";
 import { GET, POST } from "../routes/api/bookings";
 import { runReminders as runCron } from "../crons/booking-reminders";
@@ -16,7 +17,10 @@ import {
   type Availability,
 } from "../shared/booking";
 
-// Run the actual migration and Drizzle queries against an isolated SQLite database.
+// Replay migrations in order so these tests exercise the deployed trigger definitions.
+const migrations = journal.entries.map(({ tag }) =>
+  readFileSync(`db/migrations/${tag}.sql`, "utf8"),
+);
 let sqlite: DatabaseSync;
 vi.mock("void/db", async () => {
   const { drizzle } = await import("drizzle-orm/sqlite-proxy");
@@ -100,8 +104,7 @@ beforeEach(() => {
     smsFetch.mockReset().mockImplementation(async () => Response.json({ data: { id: "fake" } })),
   );
   sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(readFileSync("db/migrations/20261225002540_cultured_hairball.sql", "utf8"));
-  sqlite.exec(readFileSync("db/migrations/20261225012023_flaky_snowbird.sql", "utf8"));
+  for (const migration of migrations) sqlite.exec(migration);
   mail.mockReset().mockResolvedValue({ ok: true, ids: [] });
 });
 afterEach(() => {

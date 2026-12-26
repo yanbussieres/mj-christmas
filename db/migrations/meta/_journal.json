@@ -36,6 +36,13 @@
       "when": 1798161623278,
       "tag": "20261225012023_flaky_snowbird",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798260043978,
+      "tag": "20261226044043_triggers",
+      "breakpoints": true
     }
   ]
 }
