@@ -34,7 +34,7 @@ export async function sendBookingSms(booking: Booking, role: Role, event: Bookin
       : booking.awaiting === role
         ? "Confirme ou propose une autre heure avec le lien reçu par courriel."
         : booking.awaiting === "none"
-          ? "À bientôt!"
+          ? "L’heure et la durée sont fixes."
           : "En attente de réponse.";
   const text = `Camping à MJ · ${labels[event]} le ${date.formatRange(booking.startsAt, endsAt(booking.startsAt, booking.durationMinutes))} · ${durationLabel(booking.durationMinutes)} (Québec). ${action} STOP pour arrêter.`;
   return submitSms(number, text, {

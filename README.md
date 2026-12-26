@@ -24,16 +24,12 @@ Le serveur associe chaque compte à un numéro canadien fixe. Le formulaire ne p
 stateDiagram-v2
     state "Réponse de la personne invitée" as Invite
     state "Réponse de l’hôte" as Hote
-    state "Confirmé et modifiable" as Accepte
     state "Confirmé et définitif" as Definitif
     [*] --> Invite : Invitation envoyée
     Invite --> Hote : Autre plage proposée
     Hote --> Invite : Autre plage proposée
-    Invite --> Accepte : Acceptation
-    Hote --> Accepte : Acceptation
-    Accepte --> Hote : La personne invitée propose un changement
-    Accepte --> Invite : L’hôte propose un changement
-    Accepte --> Definitif : À partir de 4 h avant le début
+    Invite --> Definitif : Acceptation
+    Hote --> Definitif : Acceptation
     Definitif --> [*] : Début du rendez-vous
 ```
 
@@ -43,8 +39,9 @@ stateDiagram-v2
 - Une réservation occupe toute sa durée pour les deux comptes. Deux rendez-vous peuvent se suivre sans pause. La nouvelle proposition peut modifier la durée et doit déplacer le début. Les anciennes réservations gardent leurs 30 minutes jusqu’à un déplacement.
 - Chaque personne reçoit son propre lien privé par courriel. Seule la personne qui reçoit une proposition peut l’accepter. Décliner exige une nouvelle plage libre. La réservation change en une seule écriture D1. Si la nouvelle plage est prise, la précédente reste réservée.
 - Le rappel facultatif part 12 h avant, uniquement si cette échéance est encore à venir. Une nouvelle proposition déplace le rappel.
-- Quatre heures avant le début, l’heure devient fixe, même sans réponse. La plage reste réservée. Chaque personne peut encore répondre jusqu’au début. La confirmation finale exige les deux réponses.
-- Chacun choisit « Oui » ou « Non » avant d’envoyer sa proposition ou de confirmer. Les deux choix sont valides. Les rendez-vous déjà confirmés le restent. Une nouvelle heure exige deux nouvelles réponses. Les réponses sont enregistrées avec le rendez-vous et visibles uniquement par les deux comptes vérifiés via leur lien privé. Aucun avis par courriel ou texto ne contient ces réponses.
+- La personne qui reçoit la proposition choisit d’abord si la plage lui convient. « Oui » mène à la confirmation définitive. « Non » ouvre le calendrier et exige une autre plage. Tant que l’invitation est en attente, elle peut répondre jusqu’au début. Les nouvelles plages doivent commencer dans plus de quatre heures.
+- La question du condom est distincte. Les deux réponses permettent de confirmer. Chacun répond avant d’envoyer sa proposition ou de confirmer. Une nouvelle heure exige deux nouvelles réponses. Seuls les deux comptes vérifiés voient les réponses via leur lien privé. Aucun avis par courriel ou texto ne les contient.
+- Dès la confirmation, les deux calendriers sont bloqués pour la durée convenue et personne ne peut déplacer le rendez-vous. Les rendez-vous déjà confirmés restent définitifs. L’avis final est envoyé dans les quatre heures précédant le début.
 - La tâche `crons/booking-reminders.ts` vérifie les avis toutes les cinq minutes. En cas d’échec de la confirmation finale, elle reprend l’envoi seulement pour le destinataire concerné. Elle supprime les réservations 24 h après la fin.
 
 ### Profils et avis

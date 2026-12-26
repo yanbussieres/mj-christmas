@@ -39,7 +39,6 @@ async function summary(
   { host, startsAt, awaiting, durationMinutes, hostProtection, guestProtection }: Booking,
   role: "guest" | "host",
 ): Promise<Appointment> {
-  const locked = Date.now() >= cutoff(startsAt);
   const mine = role === "host" ? hostProtection : guestProtection;
   const theirs = role === "host" ? guestProtection : hostProtection;
   // Previously accepted appointments stay confirmed without inventing answers.
@@ -51,7 +50,7 @@ async function summary(
     status,
     withName: (await profileFor(role === "host" ? other(host) : host)).name,
     protection: { mine, theirs },
-    canReschedule: status !== "waiting" && !locked,
+    canReschedule: status === "respond",
   };
 }
 
@@ -199,8 +198,8 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
   }
   if (!updated) return c.json({ error: stale }, 409);
   const result = await summary(updated, role);
-  // Once the time is locked, the scheduled final notice handles delivery.
-  if (data.action === "confirm" && result.status === "confirmed" && !result.canReschedule)
+  // Within four hours the scheduled final notice handles delivery.
+  if (data.action === "confirm" && result.status === "confirmed" && now >= cutoff(row.startsAt))
     return c.json(result);
   const old = data.action === "reschedule" ? row.startsAt : undefined;
   const event =

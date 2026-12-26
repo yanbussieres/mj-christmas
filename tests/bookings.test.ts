@@ -212,50 +212,63 @@ describe("rendez-vous privés", () => {
       expect(JSON.stringify(mail.mock.calls)).not.toMatch(/protection|condom|pénétration/i);
     },
   );
-  it("conserve les confirmations antérieures et exige deux réponses pour chaque nouvelle plage", async () => {
+  it("conserve les confirmations antérieures sans inventer de réponses", async () => {
     await post(book);
-    const host = link(1),
-      guest = link(0);
+    const token = link(1);
     sqlite.exec(
       "UPDATE bookings SET awaiting = 'none', host_protection = NULL, guest_protection = NULL",
     );
-    expect(await (await post({ action: "view", token: host })).json()).toMatchObject({
+    expect(await (await post({ action: "view", token })).json()).toMatchObject({
       status: "confirmed",
+      canReschedule: false,
       protection: { mine: null, theirs: null },
     });
-    const move = {
-      action: "reschedule",
-      startsAt,
-      next,
-      durationMinutes,
-      token: host,
-      protection: false,
-    };
-    expect(await (await post(move)).json()).toMatchObject({
-      status: "waiting",
-      protection: { mine: false, theirs: null },
-    });
-    session.email = config.OWNER_EMAIL;
-    expect(
-      await (
-        await post({ action: "confirm", token: guest, startsAt: next, protection: true })
-      ).json(),
-    ).toMatchObject({ status: "confirmed", protection: { mine: true, theirs: false } });
-    expect(
-      await (
-        await post({ ...move, token: guest, startsAt: next, next: later, protection: true })
-      ).json(),
-    ).toMatchObject({ status: "waiting", protection: { mine: true, theirs: null } });
-    mail.mockClear();
-    await runCron(cutoff(later));
-    expect(mail).not.toHaveBeenCalled();
+    expect((await post({ action: "alternatives", token })).status).toBe(403);
   });
-  it("garde la plage fixe sans annoncer de confirmation si une réponse manque", async () => {
+
+  it.each([true, false])(
+    "verrouille la plage dès la confirmation, peu importe la réponse privée (%s)",
+    async (protection) => {
+      await post(book);
+      const guest = link(0),
+        host = link(1);
+      session.email = config.OWNER_EMAIL;
+      const confirm = { action: "confirm", token: guest, startsAt, protection };
+      expect(await (await post(confirm)).json()).toMatchObject({
+        status: "confirmed",
+        canReschedule: false,
+        protection: { mine: protection, theirs: false },
+      });
+      expect(mail.mock.calls[2][0].text).toContain("définitif");
+      expect(mail.mock.calls[2][0].text).not.toContain("Pour annuler");
+      for (const [email, token] of [
+        [config.OWNER_EMAIL, guest],
+        [config.MJ_EMAIL, host],
+      ]) {
+        session.email = email;
+        expect(await (await post({ action: "view", token })).json()).toMatchObject({
+          status: "confirmed",
+          canReschedule: false,
+          startsAt,
+        });
+        expect((await post({ action: "alternatives", token })).status).toBe(403);
+        expect(
+          (await post({ action: "reschedule", token, startsAt, next, protection, durationMinutes }))
+            .status,
+        ).toBe(403);
+      }
+      expect(mail).toHaveBeenCalledTimes(4);
+      expect(await available()).not.toContain(startsAt);
+      expect(await available()).toContain(next);
+    },
+  );
+
+  it("permet de décliner jusqu'au début avec une nouvelle plage et redemande les réponses", async () => {
     await post(book);
     const host = link(1),
       guest = link(0);
     mail.mockClear();
-    vi.setSystemTime(cutoff(startsAt));
+    vi.setSystemTime(startsAt - hour);
     await runCron(Date.now());
     expect(mail).not.toHaveBeenCalled();
     expect(await (await post({ action: "view", token: host })).json()).toMatchObject({
@@ -265,23 +278,47 @@ describe("rendez-vous privés", () => {
     session.email = config.OWNER_EMAIL;
     expect(await (await post({ action: "view", token: guest })).json()).toMatchObject({
       status: "respond",
-      canReschedule: false,
+      canReschedule: true,
     });
+    const move = {
+      action: "reschedule",
+      token: guest,
+      startsAt,
+      durationMinutes,
+      protection: false,
+    };
+    expect((await post(move)).status).toBe(400);
+    expect((await post({ ...move, next: startsAt + hour })).status).toBe(409);
+    expect(await (await post({ ...move, next })).json()).toMatchObject({
+      status: "waiting",
+      startsAt: next,
+      protection: { mine: false, theirs: null },
+    });
+    session.email = config.MJ_EMAIL;
     expect(
-      (
-        await post({
-          action: "reschedule",
-          token: guest,
-          startsAt,
-          next,
-          durationMinutes,
-          protection: false,
-        })
-      ).status,
-    ).toBe(403);
+      await (
+        await post({ action: "confirm", token: host, startsAt: next, protection: true })
+      ).json(),
+    ).toMatchObject({
+      status: "confirmed",
+      canReschedule: false,
+      protection: { mine: true, theirs: false },
+    });
+  });
+
+  it("envoie un seul avis final par personne en cas de confirmation tardive", async () => {
+    await post(book);
+    const guest = link(0);
+    mail.mockClear();
+    vi.setSystemTime(cutoff(startsAt));
+    session.email = config.OWNER_EMAIL;
     expect(
       await (await post({ action: "confirm", token: guest, startsAt, protection: false })).json(),
-    ).toMatchObject({ status: "confirmed", protection: { mine: false, theirs: false } });
+    ).toMatchObject({
+      status: "confirmed",
+      canReschedule: false,
+      protection: { mine: false, theirs: false },
+    });
     await runCron(Date.now());
     await runCron(Date.now());
     expect(mail).toHaveBeenCalledTimes(2);

@@ -1,10 +1,8 @@
 import {
   bookingPath,
-  appointmentDate,
   appointmentRange,
   durations,
   durationLabel,
-  cutoff,
   localDate,
   reminderTime,
   schedule,
@@ -30,7 +28,7 @@ const slotLabel = (time: number) =>
   timeLabel(time) === timeLabel(time - 3600000) || timeLabel(time) === timeLabel(time + 3600000)
     ? timeWithZone(time)
     : timeLabel(time);
-const policy = `<strong>Heure fixe ${schedule.cutoffHours} h avant, même sans réponse.</strong> Deux réponses pour confirmer.`;
+const policy = `<strong>Une fois confirmé, le rendez-vous est définitif.</strong> Si l’heure ne convient pas, la personne invitée doit en proposer une autre.`;
 const protectionQuestion = `
   <fieldset class="bk-protection" aria-describedby="bk-context bk-privacy">
     <legend>Faut-il prévoir l’utilisation d’un condom?</legend>
@@ -39,7 +37,7 @@ const protectionQuestion = `
       <li>L’amour oral est exclu. <em>(Attention aux moustaches!)</em></li>
     </ul>
     <div>${["Oui", "Non"].map((label) => `<label><input type="radio" name="protection" value="${label}" required autocomplete="off">${label}</label>`).join("")}</div>
-    <small id="bk-privacy">Réponses visibles seulement par Yan et Marie-Jade dans ce rendez-vous.</small>
+    <small id="bk-privacy">Seuls Yan et Marie-Jade voient cette réponse. Les deux choix permettent de confirmer le rendez-vous.</small>
   </fieldset>`;
 const answerLabel = (answer: boolean | null) =>
   answer === null ? "En attente" : answer ? "Oui" : "Non";
@@ -153,52 +151,65 @@ export function setupBooking() {
   function manage(info: Appointment) {
     appointment = info;
     const confirmed = info.status === "confirmed";
-    const waiting = info.status === "waiting";
-    const respond = info.status === "respond";
-    page(
-      confirmed ? "Rendez-vous confirmé" : waiting ? "En attente de réponse" : "Ton invitation",
-      `
-      <div class="bk-summary"><h3></h3><strong>${appointmentRange(info.startsAt, info.durationMinutes)}</strong>
-      ${
-        confirmed && info.protection.mine === null
-          ? ""
-          : `<div class="bk-answers">${respond ? "" : "<strong>Condom à prévoir</strong>"}
-        ${respond && info.protection.mine === null ? "" : `<span>Toi · ${answerLabel(info.protection.mine)}</span>`}
-        <span>${respond ? "Condom à prévoir · " : ""}<span data-other></span> · ${answerLabel(info.protection.theirs)}</span>
-      </div>`
-      }
-      <p>${
-        waiting
-          ? "La plage est réservée en attendant une réponse."
-          : info.canReschedule
-            ? "Tu peux modifier l’heure jusqu’au " + appointmentDate(cutoff(info.startsAt)) + "."
-            : "L’heure est fixe."
-      }</p>
-      ${respond ? protectionQuestion : ""}
-      <div class="bk-review" data-followup ${respond ? "hidden" : ""}>
-        ${respond ? '<button class="bk-primary" data-confirm>Confirmer ma présence</button>' : ""}
-        ${
-          info.canReschedule
-            ? `
-          <button class="bk-outline" data-move>${confirmed ? "Annuler et replanifier" : "Décliner et proposer une autre heure"}</button>
-          <small>Pour annuler, tu dois proposer une nouvelle plage.</small>`
-            : !respond
-              ? '<a class="button green" href="/">Retour à l’accueil</a>'
-              : ""
-        }
-      </div>
-      </div>`,
-    );
+    protection = undefined;
+    const range = appointmentRange(info.startsAt, info.durationMinutes);
+    const summary = `<h3></h3><strong>${range}</strong>`;
+    if (info.status === "respond") {
+      page(
+        "Ton invitation",
+        `
+        <div class="bk-summary">${summary}
+          <h2>Est-ce que cette plage te convient?</h2>
+          <button class="bk-primary" data-accept>Oui, passer à la confirmation</button>
+          <button class="bk-outline" data-move>Non, proposer une autre heure</button>
+          <small>Pour décliner, tu dois proposer une autre plage. Celle-ci reste réservée jusque-là.</small>
+        </div>`,
+      );
+      inside("[data-accept]").onclick = () => {
+        page(
+          "Confirmer ma présence",
+          `
+          <div class="bk-summary">${summary}
+            <div class="bk-answers">Condom à prévoir · <span data-other></span> · ${answerLabel(info.protection.theirs)}</div>
+            ${protectionQuestion}
+            <div class="bk-review" data-followup hidden>
+              <strong>Une fois confirmé, le rendez-vous ne pourra plus être déplacé.</strong>
+              <button class="bk-primary" data-confirm>Confirmer définitivement le rendez-vous</button>
+            </div>
+            ${back}
+          </div>`,
+        );
+        inside("h3").textContent = "Avec " + info.withName;
+        inside("[data-other]").textContent = info.withName;
+        requireProtection();
+        inside("[data-confirm]").onclick = () => change();
+        inside("[data-back]").onclick = () => manage(info);
+      };
+      inside("[data-move]").onclick = loadSlots;
+    } else {
+      page(
+        confirmed ? "Rendez-vous confirmé" : "En attente de réponse",
+        `
+        <div class="bk-summary">${summary}
+          <p>${confirmed ? "Ce rendez-vous est définitif. L’heure et la durée sont fixes." : "La plage est réservée en attendant une réponse."}</p>
+          ${
+            confirmed && info.protection.mine === null
+              ? ""
+              : `
+            <div class="bk-answers"><strong>Condom à prévoir</strong>
+              <span>Toi · ${answerLabel(info.protection.mine)}</span>
+              <span><span data-other></span> · ${answerLabel(info.protection.theirs)}</span>
+            </div>`
+          }
+          <a class="button green" href="/">Retour à l’accueil</a>
+        </div>`,
+      );
+      const other = calendar.querySelector("[data-other]");
+      if (other) other.textContent = info.withName;
+    }
     inside("h3").textContent = "Avec " + info.withName;
-    const other = calendar.querySelector("[data-other]");
-    if (other) other.textContent = info.withName;
     if (info.notified === false) message.textContent = warning;
     else if (info.smsOk === false) message.textContent = smsWarning;
-    if (respond) {
-      requireProtection();
-      inside("[data-confirm]").onclick = () => change();
-    }
-    if (info.canReschedule) inside("[data-move]").onclick = () => loadSlots();
   }
 
   function change(proposal?: { next: number; durationMinutes: number }) {
@@ -359,8 +370,8 @@ export function setupBooking() {
     const next = inside<HTMLDivElement>("[data-followup]");
     if (appointment) {
       next.innerHTML = `<div class="bk-review">
-        <p>Le rendez-vous du ${appointmentRange(appointment.startsAt, appointment.durationMinutes)} sera annulé. L’autre personne recevra la nouvelle proposition.</p>
-        <button class="bk-primary" data-propose>Annuler et proposer cette heure</button></div>`;
+        <p>Cette proposition remplacera celle du ${appointmentRange(appointment.startsAt, appointment.durationMinutes)}. L’autre personne recevra la nouvelle proposition.</p>
+        <button class="bk-primary" data-propose>Proposer cette nouvelle heure</button></div>`;
       inside("[data-propose]").onclick = () => change({ next: startsAt, durationMinutes });
     } else {
       next.innerHTML = `<form><label>Un petit mot (facultatif)<textarea name="note" maxlength="500" rows="3"></textarea></label>

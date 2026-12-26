@@ -2,13 +2,7 @@ import { sendBookingSms } from "./booking-sms";
 import { sendEmail } from "void/email";
 import { hostEmail, other, configuredPair } from "./booking-profiles";
 import type { bookings } from "../db/schema";
-import {
-  bookingPath,
-  appointmentRange,
-  appointmentDate,
-  cutoff,
-  schedule,
-} from "../shared/booking";
+import { bookingPath, appointmentRange, appointmentDate, schedule } from "../shared/booking";
 
 export type Booking = typeof bookings.$inferSelect;
 
@@ -50,26 +44,23 @@ async function sendBookingEmail(
     subject,
     appointmentRange(startsAt, booking.durationMinutes) + " (heure du Québec)",
   ];
-  if (oldTime) text.push("Rendez-vous annulé et remplacé : " + appointmentDate(oldTime));
+  if (oldTime) text.push("Proposition remplacée : " + appointmentDate(oldTime));
   if (booking.note) text.push("", "Mot de la personne qui invite", booking.note);
   if (booking.remindAt && role === "guest" && event !== "reminder")
     text.push("Rappel " + schedule.reminderHours + " h avant.");
   if (event === "final") {
     text.push(
       "",
-      "Ton rendez-vous est maintenant confirmé. Il n’est plus possible de l’annuler ou de le déplacer. À bientôt!",
+      "Ton rendez-vous est confirmé. Il n’est plus possible de l’annuler ou de le déplacer. À bientôt!",
     );
   } else
     text.push(
       "",
-      awaiting === role
-        ? "Confirme cette heure ou propose une autre plage."
-        : awaiting === "none"
-          ? "Rendez-vous confirmé. Pour annuler, propose une autre plage."
-          : "En attente de la réponse de l’autre personne.",
-      "Le " +
-        appointmentDate(cutoff(startsAt)) +
-        " (heure du Québec), l’heure sera fixe, même sans réponse. Deux réponses sont requises pour confirmer une nouvelle proposition.",
+      awaiting === "none"
+        ? "Le rendez-vous est définitif. L’heure et la durée sont fixes."
+        : awaiting === role
+          ? "Si cette plage te convient, confirme le rendez-vous pour fixer l’heure définitivement. Sinon, propose une autre heure."
+          : "La plage reste réservée. Dès que l’autre personne confirme, le rendez-vous est définitif.",
       "",
       "Ton lien privé",
       "https://camping.christmas" +

@@ -251,6 +251,10 @@
 .bk-summary h3 {
   font-size: 29px;
 }
+.bk-summary h2 {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  text-wrap: balance;
+}
 .bk-summary > strong {
   text-wrap: balance;
 }
@@ -475,7 +479,8 @@
   }
 }
 
-.booking:not([hidden]) ~ aside > .chat-bubble {
+.booking:not([hidden]) ~ aside > .chat-bubble,
+.booking:not([hidden]) ~ aside > #chat-toggle {
   display: none;
 }
 @media (max-width: 700px) {
