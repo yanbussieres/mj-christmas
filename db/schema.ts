@@ -75,6 +75,19 @@ export const pushSubscriptions = sqliteTable("push_subscriptions", {
   updatedAt: integer("updated_at").notNull(),
 });
 
+// Transaction history only. Never copy the invitation token, note or private answers.
+export const bookingSubmissions = sqliteTable("booking_submissions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  submittedAt: integer("submitted_at").notNull(),
+  participant: text("participant", { enum: hosts }).notNull(),
+  startsAt: integer("starts_at").notNull(),
+  action: text("action", { enum: ["confirm", "reschedule"] }).notNull(),
+  outcome: text("outcome", {
+    enum: ["confirmed", "waiting", "moved", "unchanged", "stale", "unavailable", "closed"],
+  }).notNull(),
+  movedTo: integer("moved_to"),
+});
+
 // Every appointment occupies both calendars. Contact details live only in server configuration.
 export const bookings = sqliteTable("bookings", {
   startsAt: integer("starts_at").primaryKey(),

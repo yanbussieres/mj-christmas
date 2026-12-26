@@ -1,3 +1,5 @@
+Keep the interface uncluttered. Avoid extra visible labels or explanations for routine interactions. Preserve accessible names and essential feedback.
+
 <!--VITE PLUS START-->
 
 # Using Vite+, the Unified Toolchain for the Web

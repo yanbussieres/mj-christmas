@@ -62,6 +62,8 @@ Les invitations, changements d’heure, confirmations et rappels sont envoyés u
 
 ### Journal des textos
 
+Le volet [Rendez-vous](https://camping.christmas/logs?view=bookings) affiche les confirmations et les changements d’heure soumis par les participants vérifiés. Il indique le compte, l’heure de soumission, la plage du rendez-vous et le résultat du traitement. Il ne contient ni brouillon, ni réponse aux questions, ni lien privé. Les entrées sont supprimées après 10 jours.
+
 Le compte vérifié de Yan ouvre [le journal des textos](https://camping.christmas/logs) depuis **Mon compte**. Le serveur vérifie le compte à chaque consultation et interdit la mise en cache. Les textos demandant une réponse renvoient au calendrier authentifié sans inclure de jeton.
 
 - **Livraison** consulte les [rapports de Telnyx](https://developers.telnyx.com/api-reference/detail-records/search-detail-records) pour les SMS sortants du numéro du camping vers MJ et Yan sur 1, 7 ou 30 jours. « Actualiser » relit les données. Les [détails du message](https://developers.telnyx.com/api-reference/messages/retrieve-a-message) sont accessibles pendant 10 jours si Telnyx les fournit.

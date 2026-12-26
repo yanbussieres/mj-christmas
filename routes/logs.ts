@@ -3,7 +3,7 @@ import { db, desc, gt } from "void/db";
 import { env } from "void/env";
 import { html, raw } from "void/html";
 import { z } from "zod";
-import { smsReceipts, videoPlays } from "../db/schema";
+import { bookingSubmissions, smsReceipts, videoPlays } from "../db/schema";
 import { ownCalendar } from "../server/booking-profiles";
 import { maskedJSON, maskText, receiptLifetime } from "../server/sms-receipts";
 import {
@@ -16,7 +16,7 @@ import {
 import styles from "../server/sms-logs.css?raw";
 
 const query = z.object({
-  view: z.enum(["delivery", "attempts", "video"]).default("delivery"),
+  view: z.enum(["delivery", "attempts", "video", "bookings"]).default("delivery"),
   page: z.coerce.number().int().min(1).max(10000).default(1),
   days: z.enum(["1", "7", "30"]).default("30"),
   message: z.uuid().optional(),
@@ -130,6 +130,44 @@ function delivery(item: Delivery, name: string, options: Options) {
 
 async function content(options: Options) {
   const { page, days, message, view } = options;
+  if (view === "bookings") {
+    const outcomes = {
+      confirmed: "Rendez-vous confirmé",
+      waiting: "Réponse reçue · en attente de l’autre personne",
+      moved: "Nouvelle heure proposée",
+      unchanged: "Déjà confirmé",
+      stale: "Refusée · invitation modifiée",
+      unavailable: "Refusée · plage indisponible",
+      closed: "Refusée · réponse non permise",
+    };
+    const rows = await db
+      .select()
+      .from(bookingSubmissions)
+      .where(gt(bookingSubmissions.submittedAt, Date.now() - receiptLifetime))
+      .orderBy(desc(bookingSubmissions.submittedAt), desc(bookingSubmissions.id))
+      .limit(pageSize + 1)
+      .offset((page - 1) * pageSize);
+    return html`<p>Confirmations et changements d’heure soumis au cours des 10 derniers jours.</p>
+      ${
+        rows.length
+          ? rows.slice(0, pageSize).map(
+              (row) =>
+                html`<article>
+                  <header>
+                    <h2>
+                      ${row.participant === "MJ" ? "Marie-Jade" : "Yan"} ·
+                      ${row.action === "confirm" ? "Confirmation" : "Changement d’heure"}
+                    </h2>
+                    <small>${time(row.submittedAt)}</small>
+                  </header>
+                  <p>${time(row.startsAt)}${row.movedTo ? html` → ${time(row.movedTo)}` : ""}</p>
+                  <strong>${outcomes[row.outcome]}</strong>
+                </article>`,
+            )
+          : html`<p class="empty">Aucune réponse soumise.</p>`
+      }
+      ${pager(options, rows.length > pageSize)}`;
+  }
   if (view === "video") {
     const rows = await db
       .select()
@@ -266,7 +304,12 @@ export const GET = defineHandler(async (c) => {
   const params = query.safeParse(c.req.query());
   if (!params.success) return c.text("Paramètres invalides.", 400);
   const options = params.data;
-  const heading = options.view === "video" ? "Lectures de la vidéo" : "Journal des textos";
+  const heading =
+    options.view === "bookings"
+      ? "Réponses aux invitations"
+      : options.view === "video"
+        ? "Lectures de la vidéo"
+        : "Journal des textos";
   let body;
   try {
     body = await content(options);
@@ -297,6 +340,9 @@ export const GET = defineHandler(async (c) => {
                 >
                 <a href="/logs?view=video" aria-current="${String(options.view === "video")}"
                   >Vidéo</a
+                >
+                <a href="/logs?view=bookings" aria-current="${String(options.view === "bookings")}"
+                  >Rendez-vous</a
                 >
               </nav>
               <a href="">Actualiser ↻</a>

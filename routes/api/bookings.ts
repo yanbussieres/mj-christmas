@@ -2,7 +2,7 @@ import { bodyLimit } from "hono/body-limit";
 import { defineHandler } from "void";
 import { and, db, eq, gt, ne, or, sql } from "void/db";
 import { z } from "zod";
-import { bookings } from "../../db/schema";
+import { bookings, bookingSubmissions } from "../../db/schema";
 
 import { ownCalendar, profileFor, other } from "../../server/booking-profiles";
 import { sendBookingSms, type Booking } from "../../server/booking-sms";
@@ -19,6 +19,7 @@ import {
 } from "../../shared/booking";
 
 const token = z.uuidv4();
+type SubmissionOutcome = typeof bookingSubmissions.$inferInsert.outcome;
 const time = z.int().positive();
 const durationMinutes = z.int().refine((value) => durations.includes(value));
 const answers = {
@@ -199,19 +200,38 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
   const role = row.host === host ? "host" : "guest";
   const info = await summary(row, role);
   if (data.action === "view") return c.json(info);
-  if (row.startsAt <= now) return c.json({ error: "Le rendez-vous a déjà commencé." }, 403);
+
+  // Only authenticated submissions for the caller's own invitation enter the journal.
+  const record = async (outcome: SubmissionOutcome, movedTo?: number) => {
+    if (data.action === "alternatives") return;
+    await db
+      .insert(bookingSubmissions)
+      .values({
+        participant: host,
+        submittedAt: now,
+        startsAt: row.startsAt,
+        action: data.action,
+        outcome,
+        movedTo,
+      })
+      .catch(() => console.error({ event: "booking_submission_log_failed" }));
+  };
+  const reject = async (
+    error: string,
+    status: 403 | 409,
+    outcome: "closed" | "stale" | "unavailable",
+  ) => {
+    await record(outcome);
+    return c.json({ error }, status);
+  };
+  if (row.startsAt <= now) return reject("Le rendez-vous a déjà commencé.", 403, "closed");
   if (info.status === "waiting")
-    return c.json({ error: "L’autre personne doit répondre à ta proposition." }, 403);
+    return reject("L’autre personne doit répondre à ta proposition.", 403, "closed");
   if (data.action !== "confirm" && !info.canReschedule)
-    return c.json(
-      {
-        error: "Il n’est plus possible de déplacer ce rendez-vous.",
-      },
-      403,
-    );
+    return reject("Il n’est plus possible de déplacer ce rendez-vous.", 403, "closed");
   if (data.action === "alternatives") return c.json(await availability(host, row.startsAt));
   const stale = "Ce rendez-vous a changé. Rouvre ton invitation.";
-  if (data.startsAt !== row.startsAt) return c.json({ error: stale }, 409);
+  if (data.startsAt !== row.startsAt) return reject(stale, 409, "stale");
   const current = and(
     byToken,
     eq(bookings.startsAt, row.startsAt),
@@ -222,14 +242,18 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
   const otherRole = role === "host" ? "guest" : "host";
   let updated;
   if (data.action === "confirm") {
-    if (info.status === "confirmed") return c.json(info);
+    if (info.status === "confirmed") {
+      await record("unchanged");
+      return c.json(info);
+    }
     if (
       data.reviewed?.durationMinutes !== row.durationMinutes ||
       data.reviewed.theirs !== info.protection.theirs
     )
-      return c.json(
-        { error: "Actualise la page pour vérifier les deux réponses avant de confirmer." },
+      return reject(
+        "Actualise la page pour vérifier les deux réponses avant de confirmer.",
         409,
+        "stale",
       );
     [updated] = await db
       .update(bookings)
@@ -238,7 +262,7 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
       .returning();
   } else {
     if (data.next === row.startsAt || !bookingSlots(now).includes(data.next))
-      return c.json({ error: conflict }, 409);
+      return reject(conflict, 409, "unavailable");
     // The D1 trigger ignores a conflicting move, keeping the old interval intact.
     [updated] = await db
       .update(bookings)
@@ -253,9 +277,11 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
       })
       .where(current)
       .returning();
-    if (!updated) return c.json({ error: conflict }, 409);
+    if (!updated) return reject(conflict, 409, "unavailable");
   }
-  if (!updated) return c.json({ error: stale }, 409);
+  if (!updated) return reject(stale, 409, "stale");
+  if (data.action === "reschedule") await record("moved", updated.startsAt);
+  else await record(updated.awaiting === "none" ? "confirmed" : "waiting");
   const result = await summary(updated, role);
   // Within four hours the scheduled final notice handles delivery.
   if (data.action === "confirm" && result.status === "confirmed" && now >= cutoff(row.startsAt))

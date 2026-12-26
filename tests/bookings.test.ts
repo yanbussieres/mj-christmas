@@ -1051,3 +1051,93 @@ describe("vidéo privée", () => {
     expect(smsFetch).not.toHaveBeenCalled();
   });
 });
+
+describe("journal des réponses soumises", () => {
+  const journalPage = () => app.request("/logs?view=bookings");
+  const records = () => sqlite.prepare("SELECT * FROM booking_submissions ORDER BY id").all();
+  const reply = { ...commitments, startsAt, protection: true, reviewed, action: "confirm" };
+
+  it("exclut la consultation, les plages consultées et les liens du mauvais compte", async () => {
+    await post(book);
+    const wrong = await agendaToken();
+    session.email = config.OWNER_EMAIL;
+    const token = await agendaToken();
+    await post({ action: "view", token });
+    await post({ action: "alternatives", token });
+    expect((await post({ ...reply, token: wrong })).status).toBe(404);
+    expect(records()).toHaveLength(0);
+    expect(await (await journalPage()).text()).toContain("Aucune réponse soumise");
+  });
+
+  it("distingue refus, confirmation et double envoi sans exposer les réponses", async () => {
+    session.email = config.OWNER_EMAIL;
+    await post(book);
+    session.email = config.MJ_EMAIL;
+    const token = await agendaToken();
+    expect((await post({ ...reply, token, reviewed: { ...reviewed, theirs: true } })).status).toBe(
+      409,
+    );
+    expect((await post({ ...reply, token })).status).toBe(200);
+    expect((await post({ ...reply, token })).status).toBe(200);
+    expect(records().map((r) => r.outcome)).toEqual(["stale", "confirmed", "unchanged"]);
+    expect(records()[1]).toEqual({
+      id: 2,
+      submitted_at: now,
+      participant: "MJ",
+      action: "confirm",
+      starts_at: startsAt,
+      moved_to: null,
+      outcome: "confirmed",
+    });
+    expect((await journalPage()).status).toBe(403);
+    session.email = config.OWNER_EMAIL;
+    const page = await journalPage();
+    expect(page.headers.get("Cache-Control")).toContain("no-store");
+    const text = await page.text();
+    expect(text).toMatch(/Marie-Jade ·\s+Confirmation/);
+    expect(text).toContain("Rendez-vous confirmé");
+    expect(text).not.toContain(token);
+    expect(text).not.toContain(book.note);
+    await runCron(now + 10 * 86400000);
+    expect(records()).toHaveLength(0);
+  });
+
+  it("enregistre uniquement la nouvelle heure acceptée par le serveur", async () => {
+    await post(book);
+    session.email = config.OWNER_EMAIL;
+    const proposal = {
+      ...commitments,
+      action: "reschedule",
+      protection: true,
+      startsAt,
+      durationMinutes,
+      token: await agendaToken(),
+    };
+    expect((await post({ ...proposal, next: startsAt })).status).toBe(409);
+    expect((await post({ ...proposal, next })).status).toBe(200);
+    expect(records()).toMatchObject([
+      { participant: "Yan", outcome: "unavailable", moved_to: null },
+      {
+        participant: "Yan",
+        action: "reschedule",
+        outcome: "moved",
+        starts_at: startsAt,
+        moved_to: next,
+      },
+    ]);
+  });
+
+  it("conserve la confirmation même si le journal est indisponible", async () => {
+    await post(book);
+    session.email = config.OWNER_EMAIL;
+    sqlite.exec("DROP TABLE booking_submissions");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await post({ ...reply, token: await agendaToken() });
+      expect(await result.json()).toMatchObject({ status: "confirmed" });
+      expect(error).toHaveBeenCalledWith({ event: "booking_submission_log_failed" });
+    } finally {
+      error.mockRestore();
+    }
+  });
+});

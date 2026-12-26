@@ -1,7 +1,7 @@
 import { defineScheduled } from "void";
 import { and, db, eq, gt, lt, lte, sql } from "void/db";
 import { receiptLifetime } from "../server/sms-receipts";
-import { bookings, smsReceipts } from "../db/schema";
+import { bookings, bookingSubmissions, smsReceipts } from "../db/schema";
 import { configuredPair } from "../server/booking-profiles";
 import { sendBookingSms, type Role } from "../server/booking-sms";
 import { schedule } from "../shared/booking";
@@ -37,6 +37,10 @@ async function sendFinalNotices(role: Role, now: number, horizon: number) {
 }
 
 export async function runReminders(now: number) {
+  await db
+    .delete(bookingSubmissions)
+    .where(lte(bookingSubmissions.submittedAt, now - receiptLifetime))
+    .catch(() => console.error({ event: "booking_submission_cleanup_failed" }));
   await db
     .delete(smsReceipts)
     .where(lte(smsReceipts.attemptedAt, now - receiptLifetime))
