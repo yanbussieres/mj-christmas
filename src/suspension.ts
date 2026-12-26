@@ -56,7 +56,6 @@ function showVideo(url: string) {
           </svg>
         </button>
       </div>
-      <small>Les lectures sont enregistrées. Yan reçoit un texto à la première lecture du compte de Marie-Jade.</small>
     </main>`;
   const player = document.querySelector(".suspension-player")!;
   const playback = player.querySelector<HTMLButtonElement>(".playback")!;
