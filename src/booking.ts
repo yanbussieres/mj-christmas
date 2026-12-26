@@ -81,7 +81,6 @@ export function setupBooking() {
   let token = "";
   let appointment: Appointment | undefined;
   let draft = emptyForm();
-  let durationMinutes = schedule.durationStep;
   let pending: AbortController | undefined;
 
   function page(heading: string, html: string) {
@@ -128,9 +127,6 @@ export function setupBooking() {
   }
   function manage(info: Appointment) {
     appointment = info;
-    durationMinutes = durations.includes(info.durationMinutes)
-      ? info.durationMinutes
-      : schedule.durationStep;
 
     const confirmed = info.status === "confirmed";
     const waiting = info.status === "waiting";
@@ -167,14 +163,13 @@ export function setupBooking() {
     inside("[data-move]").onclick = () => loadSlots();
   }
 
-  function change(next?: number) {
+  function change(proposal?: { next: number; durationMinutes: number }) {
     void run(async (signal) => {
       const updated = await request<Appointment>(signal, {
-        action: next ? "reschedule" : "confirm",
+        action: proposal ? "reschedule" : "confirm",
         token,
         startsAt: appointment!.startsAt,
-        next,
-        durationMinutes: next ? durationMinutes : undefined,
+        ...proposal,
       });
       manage(updated);
     });
@@ -191,9 +186,9 @@ export function setupBooking() {
     });
   }
 
-  function calendarPage(data: Availability, preferred?: number) {
+  function calendarPage(data: Availability, durationMinutes?: number, preferred?: number) {
     const slots = data.slots
-      .filter((slot) => slot.maxMinutes >= durationMinutes)
+      .filter((slot) => durationMinutes !== undefined && slot.maxMinutes >= durationMinutes)
       .map((slot) => slot.startsAt);
     const selected = preferred ? (slots.find((t) => t >= preferred) ?? slots.at(-1)) : slots[0];
     const months = [...new Set(slots.map(monthLabel))];
@@ -218,7 +213,10 @@ export function setupBooking() {
       `
       <div class="bk-controls">${controls}
       <label class="bk-duration">Durée
-        <select name="durationMinutes">${durations.map((minutes) => `<option value="${minutes}" ${minutes === durationMinutes ? "selected" : ""}>${durationLabel(minutes)}</option>`).join("")}</select>
+        <select name="durationMinutes" required>
+          <option value="" disabled ${durationMinutes === undefined ? "selected" : ""}>Choisir…</option>
+          ${durations.map((minutes) => `<option value="${minutes}" ${minutes === durationMinutes ? "selected" : ""}>${durationLabel(minutes)}</option>`).join("")}
+        </select>
       </label></div>
       ${
         selected
@@ -242,14 +240,17 @@ export function setupBooking() {
           .join("")}
         </div></section>
         </div>`
-          : "<p>Aucune plage disponible pour cette durée. Essaie une durée plus courte.</p>"
+          : durationMinutes === undefined
+            ? "<p>Choisis une durée pour voir les disponibilités.</p>"
+            : "<p>Aucune plage disponible pour cette durée. Essaie une durée plus courte.</p>"
       }
         <p class="bk-policy">${policy}</p>`,
     );
     const duration = calendar.querySelector("select")!;
     duration.onchange = () => {
-      durationMinutes = Number(duration.value);
-      calendarPage(data, selected);
+      const minutes = Number(duration.value);
+      if (!durations.includes(minutes)) return;
+      calendarPage(data, minutes, selected);
       inside("[name=durationMinutes]").focus({ preventScroll: true });
     };
     if (appointment) inside("[data-back]").onclick = () => manage(appointment!);
@@ -263,11 +264,13 @@ export function setupBooking() {
         target.insertBefore(image, target.firstChild);
       }
     }
+    if (durationMinutes === undefined) return;
     calendar.querySelectorAll<HTMLButtonElement>("[data-step]").forEach(
       (button) =>
         (button.onclick = () => {
           calendarPage(
             data,
+            durationMinutes,
             slots.find((slot) => monthLabel(slot) === months[index + Number(button.dataset.step)]),
           );
         }),
@@ -275,17 +278,20 @@ export function setupBooking() {
     calendar.querySelectorAll<HTMLButtonElement>("[data-day]").forEach(
       (button) =>
         (button.onclick = () => {
-          calendarPage(data, Number(button.dataset.day));
+          calendarPage(data, durationMinutes, Number(button.dataset.day));
           inside(".bk-grid [aria-pressed=true]").focus();
           inside(".bk-hours").scrollIntoView({ block: "nearest" });
         }),
     );
     calendar
       .querySelectorAll<HTMLButtonElement>("[data-time]")
-      .forEach((button) => (button.onclick = () => details(data, Number(button.dataset.time))));
+      .forEach(
+        (button) =>
+          (button.onclick = () => details(data, Number(button.dataset.time), durationMinutes)),
+      );
   }
 
-  function details(data: Availability, startsAt: number) {
+  function details(data: Availability, startsAt: number, durationMinutes: number) {
     const displayName = data.invitee.name;
     const available = reminderTime(startsAt, data.now) !== null;
     const summary = `<div class="bk-details">${back}<h3></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong>
@@ -297,7 +303,7 @@ export function setupBooking() {
         <p>Le rendez-vous du ${appointmentRange(appointment.startsAt, appointment.durationMinutes)} sera annulé. L’autre personne recevra la nouvelle proposition.</p>
         <button class="bk-primary" data-propose>Annuler et proposer cette heure</button></div></div>`,
       );
-      inside("[data-propose]").onclick = () => change(startsAt);
+      inside("[data-propose]").onclick = () => change({ next: startsAt, durationMinutes });
     } else {
       page(
         "Les détails du rendez-vous",
@@ -341,14 +347,13 @@ export function setupBooking() {
       };
     }
     inside("h3").textContent = "Avec " + (appointment?.withName ?? displayName);
-    inside("[data-back]").onclick = () => calendarPage(data, startsAt);
+    inside("[data-back]").onclick = () => calendarPage(data, durationMinutes, startsAt);
   }
 
   function open(link = "") {
     if (!account || pending) return;
     appointment = undefined;
     draft = emptyForm();
-    durationMinutes = schedule.durationStep;
     token = link;
     document.title = "Rendez-vous · Le camping à MJ";
     home.hidden = true;

@@ -108,6 +108,11 @@ afterEach(() => {
 });
 
 describe("durées et plages continues", () => {
+  it("refuse une invitation sans durée explicite", async () => {
+    expect((await post({ ...book, durationMinutes: undefined })).status).toBe(400);
+    expect(mail).not.toHaveBeenCalled();
+    expect(await available()).toContain(startsAt);
+  });
   it("réserve 72 h, empêche les chevauchements de part et d’autre et conserve les plages adjacentes", async () => {
     config.TELNYX_API_KEY = "fake";
     expect((await post({ ...book, durationMinutes: 4320 })).status).toBe(201);
@@ -148,6 +153,7 @@ describe("durées et plages continues", () => {
     ).json()) as Availability;
     expect(alternatives.slots).toContainEqual({ startsAt: next, maxMinutes: 1200 });
     const move = { action: "reschedule", token, startsAt, next };
+    expect((await post(move)).status).toBe(400);
     expect((await post({ ...move, durationMinutes: 360 })).status).toBe(400);
     expect((await post({ ...move, durationMinutes: 1440 })).status).toBe(409);
     expect(await (await post({ action: "view", token })).json()).toMatchObject({
