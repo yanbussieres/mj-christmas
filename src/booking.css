@@ -509,3 +509,29 @@
 .bk-note {
   white-space: pre-wrap;
 }
+
+/* Mobile: fixed chat and checkers docks must never cover the answer follow-up. */
+body:has(.booking:not([hidden])) :is(.chat-dock, .checkers-dock) {
+  display: none;
+}
+@media (max-width: 700px) {
+  .booking:not([hidden]) {
+    padding-bottom: calc(48px + max(12px, env(safe-area-inset-bottom)));
+  }
+  .bk-protection + [data-followup]:not([hidden]) {
+    scroll-margin-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+  .bk-protection legend {
+    font-size: 20px;
+    line-height: 1.2;
+  }
+}
+.bk-review .bk-primary {
+  width: 100%;
+  margin-top: 6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bk-protection + [data-followup]:not([hidden]) {
+    animation: bk-reveal 180ms ease-out;
+  }
+}
