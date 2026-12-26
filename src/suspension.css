@@ -23,8 +23,8 @@
   position: relative;
   width: 100%;
   min-height: 0;
-  max-width: 145svh;
-  aspect-ratio: 816 / 412;
+  max-width: 118svh;
+  aspect-ratio: 1088 / 672;
 }
 .suspension-player button {
   padding: 0;

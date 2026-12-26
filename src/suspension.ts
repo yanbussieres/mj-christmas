@@ -45,7 +45,7 @@ function showVideo(url: string) {
       <div class="suspension-player">
         <button type="button" class="playback" aria-label="Reprendre la lecture">
           <video src="${url}" autoplay loop muted playsinline
-            width="816" height="412" aria-hidden="true"></video>
+            width="1088" height="672" aria-hidden="true"></video>
         </button>
         <button type="button" class="sound" aria-label="Activer le son">
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"
