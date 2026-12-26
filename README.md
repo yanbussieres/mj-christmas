@@ -12,6 +12,54 @@ Décision de Yan du 3 décembre 2026 (remplace la jasette à deux du commit `4d0
 
 Cloudflare AI Gateway `mj-christmas` sert les appels natifs `void/ai`. Pour les sudokus supplémentaires, le modèle choisit un titre, un encouragement et une permutation des chiffres; `sudoku-gen` construit la grille et `sudoku-dlx` en vérifie la solution unique. Les grilles originales et toutes les progressions restent conservées. Les deux fonctions IA ont des limites séparées par utilisateur; aucun secret côté client.
 
+## Rendez-vous privés
+
+Seuls les comptes vérifiés de Marie-Jade et de Yan peuvent consulter le calendrier et s’inviter. Le lien « Rendez-vous » dans l’en-tête et le bouton « Prendre rendez-vous » sur l’accueil ouvrent [la page du calendrier privé](https://camping.christmas/rendez-vous). Le lien direct demande une connexion avant d’afficher les disponibilités communes. Choisis une durée et une heure de début, ajoute un mot au besoin et envoie l’invitation. L’autre compte est toujours le destinataire.
+
+Le serveur associe chaque compte à un numéro canadien fixe. Le formulaire ne permet de choisir ni l’expéditeur ni le destinataire. Connaître un numéro ou recevoir un lien transféré ne donne aucun accès. Le lien exige la session du compte auquel il est destiné.
+
+### États du rendez-vous
+
+```mermaid
+stateDiagram-v2
+    state "Réponse de la personne invitée" as Invite
+    state "Réponse de l’hôte" as Hote
+    state "Confirmé et modifiable" as Accepte
+    state "Confirmé et définitif" as Definitif
+    [*] --> Invite : Invitation envoyée
+    Invite --> Hote : Autre plage proposée
+    Hote --> Invite : Autre plage proposée
+    Invite --> Accepte : Acceptation
+    Hote --> Accepte : Acceptation
+    Accepte --> Hote : La personne invitée propose un changement
+    Accepte --> Invite : L’hôte propose un changement
+    Invite --> Definitif : 4 h avant
+    Hote --> Definitif : 4 h avant
+    Accepte --> Definitif : 4 h avant
+    Definitif --> [*] : Début du rendez-vous
+```
+
+### Règles de réservation
+
+- Les départs sont proposés à chaque heure pile, 24 h sur 24, tous les jours, sur 60 jours, heure du Québec. Les durées vont de 4 à 72 h par blocs de 4 h. Les heures sont comptées en temps écoulé, même au changement d’heure.
+- Une réservation occupe toute sa durée pour les deux comptes. Deux rendez-vous peuvent se suivre sans pause. La nouvelle proposition peut modifier la durée et doit déplacer le début. Les anciennes réservations gardent leurs 30 minutes jusqu’à un déplacement.
+- Chaque personne reçoit son propre lien privé par courriel. Seule la personne qui reçoit une proposition peut l’accepter. Décliner exige une nouvelle plage libre. La réservation change en une seule écriture D1. Si la nouvelle plage est prise, la précédente reste réservée.
+- Le rappel facultatif part 12 h avant, uniquement si cette échéance est encore à venir. Une nouvelle proposition déplace le rappel.
+- Quatre heures avant le début, la dernière plage réservée devient définitive, même sans réponse. Le serveur refuse alors les modifications. Chaque personne reçoit une confirmation finale, même si elle avait déjà accepté ou désactivé le rappel.
+- La tâche `crons/booking-reminders.ts` vérifie les avis toutes les cinq minutes. En cas d’échec de la confirmation finale, elle reprend l’envoi seulement pour le destinataire concerné. Elle supprime les réservations 24 h après la fin.
+
+### Profils et avis
+
+Dans **Mon compte → Mon profil de rendez-vous**, Marie-Jade et Yan choisissent le nom et la photo visibles par l’autre personne. Seuls les quatre derniers chiffres de son propre numéro sont affichés. Les textos sont activés par défaut pour les deux rôles et peuvent être désactivés dans le profil. Lorsque Telnyx est configuré, « M’envoyer un texto d’essai » envoie un vrai texto au numéro du compte sans créer de rendez-vous.
+
+Les avis sont en français. Le texto est prioritaire avec consentement. Le courriel prend le relais si le texto est indisponible ou si Telnyx refuse l’envoi. Le premier courriel accompagne toujours l’invitation pour transmettre le lien privé. La confirmation finale ne contient aucun lien de modification. Telnyx traite les réponses STOP.
+
+### Mise en service
+
+- Appliquer les migrations D1 avant de publier. Configurer les secrets `OWNER_EMAIL` et `OWNER_SMS_NUMBER` pour Yan, `MJ_EMAIL` et `MJ_SMS_NUMBER` pour Marie-Jade. Les deux numéros canadiens et les deux courriels doivent être distincts. Une configuration incomplète bloque le calendrier et les avis. Autoriser l’expéditeur de courriels à joindre les deux comptes. Les liens privés pointent vers `https://camping.christmas`.
+- Fournir `TELNYX_API_KEY` comme secret du Worker. Le numéro dédié par défaut de `TELNYX_FROM_NUMBER` utilise le profil canadien `mj-christmas`. Sans clé, les avis passent par courriel.
+- Pour tester sans envoi réel, garder la clé Telnyx hors de l’environnement local. `vp test tests/bookings.test.ts` utilise SQLite en mémoire, des courriels fictifs et des appels Telnyx simulés. En développement, Void affiche la commande locale pour déclencher le rappel avec `scheduledTime` en millisecondes.
+
 ## Développement
 
 ```sh

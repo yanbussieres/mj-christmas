@@ -22,6 +22,20 @@
       "when": 1796394909927,
       "tag": "20261204143509_legal_slyde",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798158340383,
+      "tag": "20261225002540_cultured_hairball",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798161623278,
+      "tag": "20261225012023_flaky_snowbird",
+      "breakpoints": true
     }
   ]
 }

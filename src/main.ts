@@ -1,4 +1,5 @@
 import "./style.css";
+import { bookingPath } from "../shared/booking";
 import "./etienne-video.css";
 import { setupEtienneVideo } from "./etienne-video";
 import "@hyperframes/player";
@@ -79,17 +80,21 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
   <a class="skip-link" href="#contenu">Aller au contenu</a>
   <div class="garland" aria-hidden="true">${lights}</div>
   <header class="site-header wrap">
-    <a class="brand" href="#" aria-label="Le camping à MJ, accueil"><span class="brand-tree">♠</span><span>LE CAMPING À MJ<small>ÉDITION TRÈS, TRÈS FESTIVE</small></span></a>
-    <nav aria-label="Navigation principale"><a href="#montage">Les souvenirs</a><a href="#cadeaux">Les cadeaux</a><a href="#jeux">Les jeux</a><a href="#jasette">La jasette</a></nav>
+    <a class="brand" href="/" aria-label="Le camping à MJ, accueil"><span class="brand-tree">♠</span><span>LE CAMPING À MJ<small>ÉDITION TRÈS, TRÈS FESTIVE</small></span></a>
+    <nav aria-label="Navigation principale"><a href="/#montage">Les souvenirs</a><a href="/#cadeaux">Les cadeaux</a><a href="/#jeux">Les jeux</a><a href="#jasette">La jasette</a>
+      <a href="${bookingPath}" data-booking hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>Rendez-vous</a>
+    </nav>
     <button id="account-button" class="text-button">Se connecter</button>
     <details class="header-radio radio-player"><summary>♫ Radio du camping</summary><div class="header-radio-panel"><strong>Noël en continu 🎄</strong><p>Fréquence 3+ Xmas · Gratuit, sans compte.</p><audio id="camping-radio" controls preload="none" aria-label="Radio de Noël en direct" src="https://stream.frequence3.net/frequence3plus-19.aac"></audio><p id="radio-status" role="status">Appuie sur lecture pour lancer le direct.</p><a href="https://www.frequence3.com/les-radios-frequence-3/xmas/" target="_blank" rel="noopener noreferrer">Ouvrir la station ↗</a></div></details>
   </header>
   <main id="contenu">
+    <section class="booking wrap" aria-labelledby="bk-title" hidden></section>
+    <div id="home-page">
     <section class="hero wrap" aria-labelledby="hero-title">
       <div class="hero-copy"><p class="eyebrow">POUR TOI, MJ ${star} NOËL 2026</p><h1 id="hero-title">Joyeux Noël<br />du <em>campeur!</em></h1>
       <p class="birthday-note">… et joyeux anniv, MJ! <span aria-hidden="true">✶</span></p><div id="birthday-guest"></div>
       <p class="hero-description">On sort les guirlandes, les beaux souvenirs et les cadeaux. Le camping est ouvert. Le party, lui, ne fait que commencer.</p>
-      <div class="hero-actions"><a class="button red" href="#cadeaux">Déballer mes cadeaux</a></div>
+      <div class="hero-actions"><a class="button red" href="#cadeaux">Déballer mes cadeaux</a><a class="text-button" href="${bookingPath}" data-booking hidden>Prendre rendez-vous</a></div>
       <p class="handwritten">Un peu de Noël. Beaucoup de nous.</p></div>
       <div class="hero-collage"><div class="sunburst" aria-hidden="true">JOYEUX<br />TOUT! ${star}</div>${photoButton(0, "hero-main")}${photoButton(1, "hero-small")}<span class="camp-sticker" aria-hidden="true">⛺<small>LE BONHEUR<br />EST ICI</small></span><span class="sparkle sparkle-one" aria-hidden="true">✧</span><span class="sparkle sparkle-two" aria-hidden="true">✳</span></div>
     </section>
@@ -110,6 +115,7 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
     </div></section>
     <section id="jeux" class="games-section section-pad" aria-labelledby="games-heading"><div class="wrap games-layout"><div class="games-copy"><p class="eyebrow">LA PAUSE SUR LA CHAISE DE CAMPING</p><h2 id="games-heading">Un p’tit sudoku<br /><em>entre deux fêtes?</em></h2></div><div id="sudoku-container"></div></div></section>
     <footer class="footer"><div class="garland footer-garland" aria-hidden="true">${lights}</div><p class="handwritten">Le meilleur reste à venir.</p><p>Joyeux Noël du campeur, MJ. Et bonne fête!</p><a href="#">Retour au sapin</a><span aria-hidden="true">⛺ ♥ 🎄</span></footer>
+    </div>
     <aside id="dames" class="checkers-dock" hidden><button class="chat-bubble" popovertarget="checkers-panel" aria-label="Ouvrir notre partie de dames">♛ Les dames</button><div id="checkers-panel" popover role="dialog" aria-label="Notre partie de dames"><div class="chat-panel-bar"><strong>♛ MJ contre Yan</strong><button popovertarget="checkers-panel" popovertargetaction="hide" aria-label="Réduire les dames">✕</button></div>${activitySettings}<div id="checkers-container"></div></div></aside>
     <aside id="jasette" class="chat-dock" aria-label="La jasette à trois" hidden>
       <button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false"><span aria-hidden="true">☏</span> La jasette</button>

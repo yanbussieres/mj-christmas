@@ -139,6 +139,7 @@
   text-underline-offset: 4px;
   cursor: pointer;
 }
+#auth-dialog .calendar-feedback,
 #auth-dialog .auth-feedback {
   padding: 12px 14px;
   margin: 18px 0 0;
@@ -576,4 +577,34 @@ html.auth-locked #app[inert] {
     gap: 6px;
     padding-inline: 0;
   }
+}
+#auth-dialog .calendar-settings summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+#auth-dialog .calendar-consent {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+}
+#auth-dialog .calendar-consent input {
+  width: 20px;
+  min-height: 20px;
+  flex: none;
+  margin: 0;
+}
+#auth-dialog .auth-avatar img {
+  height: 44px;
+  width: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+#auth-dialog .auth-name {
+  overflow-wrap: anywhere;
+}
+#auth-dialog .calendar-settings [data-clear] {
+  font-size: 13px;
+  text-align: left;
+  margin: 0;
+  padding: 4px 0;
 }

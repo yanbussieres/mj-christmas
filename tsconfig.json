@@ -26,6 +26,7 @@
     "routes",
     "server",
     "queues",
+    "crons",
     "db",
     "auth.ts",
     "env.ts",

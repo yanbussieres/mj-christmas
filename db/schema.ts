@@ -1,3 +1,4 @@
+import { hosts } from "../shared/booking";
 import { integer, primaryKey, sqliteTable, text } from "void/schema-d1";
 
 export const sudokuProgress = sqliteTable(
@@ -53,4 +54,30 @@ export const pushSubscriptions = sqliteTable("push_subscriptions", {
     .notNull(),
   lastEvent: text("last_event"),
   updatedAt: integer("updated_at").notNull(),
+});
+
+// Every appointment occupies both calendars. Contact details live only in server configuration.
+export const bookings = sqliteTable("bookings", {
+  startsAt: integer("starts_at").primaryKey(),
+  // Existing invitations retain their original half hour. New durations are validated by the API.
+  durationMinutes: integer("duration_minutes").notNull().default(30),
+  host: text("host", { enum: hosts }).notNull(),
+  token: text("token").notNull().unique(),
+  hostToken: text("host_token").notNull().unique(),
+  note: text("note").notNull(),
+  awaiting: text("awaiting", { enum: ["guest", "host", "none"] })
+    .notNull()
+    .default("guest"),
+  reminder: integer("reminder", { mode: "boolean" }).notNull(),
+  remindAt: integer("remind_at"),
+  // Zero until the cutoff. A claim postpones retries, and null means sent.
+  guestFinalAt: integer("guest_final_at").default(0),
+  hostFinalAt: integer("host_final_at").default(0),
+});
+
+export const bookingProfiles = sqliteTable("booking_profiles", {
+  host: text("host", { enum: hosts }).primaryKey(),
+  name: text("name").notNull(),
+  photo: text("photo"),
+  smsConsentAt: integer("sms_consent_at"),
 });

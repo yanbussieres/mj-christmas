@@ -1,0 +1,392 @@
+import {
+  bookingPath,
+  appointmentDate,
+  appointmentRange,
+  durations,
+  durationLabel,
+  cutoff,
+  localDate,
+  reminderTime,
+  schedule,
+  type Appointment,
+  type Availability,
+} from "../shared/booking";
+import "./booking.css";
+
+const format = (options: Intl.DateTimeFormatOptions) => {
+  const fmt = new Intl.DateTimeFormat("fr-CA", { timeZone: schedule.timeZone, ...options });
+  return (time: number) => fmt.format(time);
+};
+const monthLabel = format({ month: "long", year: "numeric" });
+const dayLabel = format({ weekday: "long", day: "numeric", month: "long" });
+const timeLabel = format({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const timeWithZone = format({
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZoneName: "short",
+});
+const slotLabel = (time: number) =>
+  timeLabel(time) === timeLabel(time - 3600000) || timeLabel(time) === timeLabel(time + 3600000)
+    ? timeWithZone(time)
+    : timeLabel(time);
+const policy =
+  "Le rendez-vous devient définitif " +
+  schedule.cutoffHours +
+  " h avant le début, même sans réponse.";
+const warning = "Un courriel n’a pas pu être envoyé. Communique avec l’autre personne.";
+const smsWarning = "Le rendez-vous est enregistré, mais l’envoi du texto n’a pas pu être confirmé.";
+const emptyForm = () => ({ note: "", reminder: true });
+const back = '<button class="bk-link" data-back>← Retour</button>';
+
+async function request<T>(signal: AbortSignal, body?: object): Promise<T> {
+  const response = await fetch(
+    "/api/bookings",
+    body
+      ? {
+          signal,
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : { signal },
+  );
+  const result = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
+  signal.throwIfAborted();
+  if (!response.ok || !result)
+    throw new Error(result?.error || "Le calendrier est indisponible. Réessaie dans un instant.");
+  return result;
+}
+
+export function isBookingRoute() {
+  return location.pathname === bookingPath || location.pathname === bookingPath + "/";
+}
+
+export function setupBooking() {
+  const homeTitle = document.title;
+  const home = document.querySelector<HTMLElement>("#home-page")!;
+  const calendar = document.querySelector<HTMLElement>("#contenu .booking")!;
+  const headerLink = document.querySelector<HTMLAnchorElement>(".site-header [data-booking]")!;
+  calendar.innerHTML = `
+    <header><a class="bk-link" href="/">← Accueil</a>
+    <h1 id="bk-title" tabindex="-1"></h1>
+    <p>Chaque heure, 7 jours sur 7 · Heure du Québec</p></header>
+    <div class="bk-body"></div><p class="bk-message" role="status"></p>`;
+  const inside = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
+    calendar.querySelector<T>(selector)!;
+  const body = inside<HTMLDivElement>(".bk-body");
+  const message = inside<HTMLParagraphElement>(".bk-message");
+  const title = inside<HTMLHeadingElement>("#bk-title");
+  let account: string | undefined;
+  let token = "";
+  let appointment: Appointment | undefined;
+  let draft = emptyForm();
+  let durationMinutes = schedule.durationStep;
+  let pending: AbortController | undefined;
+
+  function page(heading: string, html: string) {
+    title.textContent = heading;
+    body.innerHTML = html;
+    message.textContent = "";
+    if (calendar.getBoundingClientRect().top < 0) calendar.scrollIntoView({ behavior: "instant" });
+    title.focus({ preventScroll: true });
+  }
+
+  async function run(operation: (signal: AbortSignal) => Promise<void>) {
+    if (pending) return;
+    const controller = new AbortController();
+    pending = controller;
+    body.inert = true;
+    message.textContent = "Un instant…";
+    try {
+      await operation(controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      message.textContent =
+        error instanceof TypeError ? "Vérifie ta connexion et réessaie." : (error as Error).message;
+      message.scrollIntoView({ block: "nearest" });
+    } finally {
+      if (pending === controller) {
+        pending = undefined;
+        body.inert = false;
+      }
+    }
+  }
+  function dismiss() {
+    pending?.abort();
+    pending = undefined;
+    body.inert = false;
+    calendar.hidden = true;
+    home.hidden = false;
+    headerLink.removeAttribute("aria-current");
+    document.title = homeTitle;
+    title.textContent = message.textContent = "";
+    body.replaceChildren();
+    token = "";
+    draft = emptyForm();
+    appointment = undefined;
+  }
+  function manage(info: Appointment) {
+    appointment = info;
+    durationMinutes = durations.includes(info.durationMinutes)
+      ? info.durationMinutes
+      : schedule.durationStep;
+
+    const confirmed = info.status === "confirmed";
+    const waiting = info.status === "waiting";
+    page(
+      confirmed ? "Rendez-vous confirmé" : waiting ? "En attente de réponse" : "Ton invitation",
+      `
+      <div class="bk-summary"><h3></h3><strong>${appointmentRange(info.startsAt, info.durationMinutes)}</strong>
+      <p>${
+        waiting
+          ? "La plage est réservée en attendant une réponse."
+          : info.editable
+            ? "Tu peux " +
+              (confirmed ? "modifier l’heure" : "confirmer ou proposer une autre heure") +
+              " avant le " +
+              appointmentDate(cutoff(info.startsAt)) +
+              "."
+            : "Il n’est plus possible d’annuler ou de déplacer ce rendez-vous. À bientôt!"
+      }</p>
+      ${
+        info.editable
+          ? `
+        ${!confirmed ? '<button class="bk-primary" data-confirm>Confirmer ma présence</button>' : ""}
+        <button class="bk-outline" data-move>${confirmed ? "Annuler et replanifier" : "Décliner et proposer une autre heure"}</button>
+        <small>Pour annuler, tu dois proposer une nouvelle plage.</small>`
+          : '<a class="button green" href="/">Retour à l’accueil</a>'
+      }
+      </div>`,
+    );
+    inside("h3").textContent = "Avec " + info.withName;
+    if (info.notified === false) message.textContent = warning;
+    else if (info.smsOk === false) message.textContent = smsWarning;
+    if (!info.editable) return;
+    if (!confirmed) inside("[data-confirm]").onclick = () => change();
+    inside("[data-move]").onclick = () => loadSlots();
+  }
+
+  function change(next?: number) {
+    void run(async (signal) => {
+      const updated = await request<Appointment>(signal, {
+        action: next ? "reschedule" : "confirm",
+        token,
+        startsAt: appointment!.startsAt,
+        next,
+        durationMinutes: next ? durationMinutes : undefined,
+      });
+      manage(updated);
+    });
+  }
+
+  function loadSlots() {
+    void run(async (signal) => {
+      const data = await request<Availability>(
+        signal,
+        appointment ? { action: "alternatives", token } : undefined,
+      );
+
+      calendarPage(data);
+    });
+  }
+
+  function calendarPage(data: Availability, preferred?: number) {
+    const slots = data.slots
+      .filter((slot) => slot.maxMinutes >= durationMinutes)
+      .map((slot) => slot.startsAt);
+    const selected = preferred ? (slots.find((t) => t >= preferred) ?? slots.at(-1)) : slots[0];
+    const months = [...new Set(slots.map(monthLabel))];
+    const month = selected ? monthLabel(selected) : "";
+    const index = months.indexOf(month);
+    const day = selected ? localDate(selected) : localDate(data.now);
+    const first = new Date(Date.UTC(day.getFullYear(), day.getMonth(), 1));
+    const count = new Date(Date.UTC(day.getFullYear(), day.getMonth() + 1, 0)).getUTCDate();
+    const days = new Map<number, number[]>();
+    for (const slot of slots) {
+      if (monthLabel(slot) !== month) continue;
+      const key = localDate(slot).getDate();
+      if (!days.has(key)) days.set(key, []);
+      days.get(key)!.push(slot);
+    }
+    const controls = appointment
+      ? back +
+        `<strong>Remplace le ${appointmentRange(appointment.startsAt, appointment.durationMinutes)}</strong>`
+      : "<strong>Invitation privée pour <span data-invitee></span></strong>";
+    page(
+      appointment ? "Proposer une autre heure" : "On se voit quand?",
+      `
+      <div class="bk-controls">${controls}
+      <label class="bk-duration">Durée
+        <select name="durationMinutes">${durations.map((minutes) => `<option value="${minutes}" ${minutes === durationMinutes ? "selected" : ""}>${durationLabel(minutes)}</option>`).join("")}</select>
+      </label></div>
+      ${
+        selected
+          ? `<div class="bk-columns">
+        <section>
+        <div class="bk-month"><button aria-label="Mois précédent" data-step="-1" ${index === 0 ? "disabled" : ""}>‹</button>
+        <h3>${month}</h3><button aria-label="Mois suivant" data-step="1" ${index === months.length - 1 ? "disabled" : ""}>›</button></div>
+        <div class="bk-grid">${["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((label) => `<small>${label}</small>`).join("")}
+        ${"<span></span>".repeat((first.getUTCDay() + 6) % 7)}
+        ${Array.from({ length: count }, (_, i) => {
+          const slot = days.get(i + 1)?.[0];
+          return slot
+            ? `<button data-day="${slot}" aria-label="${dayLabel(slot)}" aria-pressed="${day.getDate() === i + 1}">${i + 1}</button>`
+            : `<span>${i + 1}</span>`;
+        }).join("")}</div>
+        </section>
+        <section class="bk-hours"><h3>${dayLabel(selected)}</h3><div>
+        ${days
+          .get(day.getDate())!
+          .map((slot) => `<button data-time="${slot}">${slotLabel(slot)}</button>`)
+          .join("")}
+        </div></section>
+        </div>`
+          : "<p>Aucune plage disponible pour cette durée. Essaie une durée plus courte.</p>"
+      }
+        <p class="bk-policy">${policy}</p>`,
+    );
+    const duration = calendar.querySelector("select")!;
+    duration.onchange = () => {
+      durationMinutes = Number(duration.value);
+      calendarPage(data, selected);
+      inside("[name=durationMinutes]").focus({ preventScroll: true });
+    };
+    if (appointment) inside("[data-back]").onclick = () => manage(appointment!);
+    else {
+      const target = inside("[data-invitee]");
+      target.textContent = data.invitee.name;
+      if (data.invitee.photo) {
+        const image = new Image();
+        image.src = data.invitee.photo;
+        image.alt = "";
+        target.insertBefore(image, target.firstChild);
+      }
+    }
+    calendar.querySelectorAll<HTMLButtonElement>("[data-step]").forEach(
+      (button) =>
+        (button.onclick = () => {
+          calendarPage(
+            data,
+            slots.find((slot) => monthLabel(slot) === months[index + Number(button.dataset.step)]),
+          );
+        }),
+    );
+    calendar.querySelectorAll<HTMLButtonElement>("[data-day]").forEach(
+      (button) =>
+        (button.onclick = () => {
+          calendarPage(data, Number(button.dataset.day));
+          inside(".bk-grid [aria-pressed=true]").focus();
+          inside(".bk-hours").scrollIntoView({ block: "nearest" });
+        }),
+    );
+    calendar
+      .querySelectorAll<HTMLButtonElement>("[data-time]")
+      .forEach((button) => (button.onclick = () => details(data, Number(button.dataset.time))));
+  }
+
+  function details(data: Availability, startsAt: number) {
+    const displayName = data.invitee.name;
+    const available = reminderTime(startsAt, data.now) !== null;
+    const summary = `<div class="bk-details">${back}<h3></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong>
+      <p>${policy}</p></div>`;
+    if (appointment) {
+      page(
+        "Ta nouvelle proposition",
+        `<div class="bk-columns">${summary}<div class="bk-review">
+        <p>Le rendez-vous du ${appointmentRange(appointment.startsAt, appointment.durationMinutes)} sera annulé. L’autre personne recevra la nouvelle proposition.</p>
+        <button class="bk-primary" data-propose>Annuler et proposer cette heure</button></div></div>`,
+      );
+      inside("[data-propose]").onclick = () => change(startsAt);
+    } else {
+      page(
+        "Les détails du rendez-vous",
+        `<div class="bk-columns">${summary}
+        <form><label>Un petit mot (facultatif)<textarea name="note" maxlength="500" rows="3"></textarea></label>
+        <label class="bk-check" ${available ? "" : "hidden"}><input name="reminder" type="checkbox"> Activer le rappel ${schedule.reminderHours} h avant</label>
+        ${available ? "" : "<small>Il reste moins de " + schedule.reminderHours + " h. Le rappel ne sera pas envoyé.</small>"}
+        <button class="bk-primary">Envoyer l’invitation</button>
+        <small>Pour décliner, il faudra proposer une autre heure.</small></form></div>`,
+      );
+      const form = inside<HTMLFormElement>("form");
+      const note = inside<HTMLTextAreaElement>("[name=note]");
+      const reminder = inside<HTMLInputElement>("[name=reminder]");
+      note.value = draft.note;
+      reminder.checked = draft.reminder;
+      const saveDraft = () => {
+        draft = { note: note.value, reminder: reminder.checked };
+      };
+      form.oninput = saveDraft;
+      form.onsubmit = (event) => {
+        saveDraft();
+        event.preventDefault();
+        void run(async (signal) => {
+          const result = await request<{ notified: boolean; smsOk: boolean }>(signal, {
+            action: "book",
+            startsAt,
+            durationMinutes,
+            ...draft,
+          });
+          page(
+            "Invitation envoyée",
+            `<div class="bk-summary"><h3></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong>
+          <p>La plage est réservée. Seule la personne invitée peut répondre depuis son compte.</p>
+          <a class="button green" href="/">Retour à l’accueil</a></div>`,
+          );
+          inside("h3").textContent = "Avec " + displayName;
+
+          if (!result.notified) message.textContent = warning;
+          else if (!result.smsOk) message.textContent = smsWarning;
+        });
+      };
+    }
+    inside("h3").textContent = "Avec " + (appointment?.withName ?? displayName);
+    inside("[data-back]").onclick = () => calendarPage(data, startsAt);
+  }
+
+  function open(link = "") {
+    if (!account || pending) return;
+    appointment = undefined;
+    draft = emptyForm();
+    durationMinutes = schedule.durationStep;
+    token = link;
+    document.title = "Rendez-vous · Le camping à MJ";
+    home.hidden = true;
+    calendar.hidden = false;
+    headerLink.setAttribute("aria-current", "page");
+    page(
+      link ? "Ton invitation" : "On se voit quand?",
+      '<button class="bk-link" data-retry>Réessayer</button>',
+    );
+    const start = () =>
+      link
+        ? void run(async (signal) =>
+            manage(await request<Appointment>(signal, { action: "view", token })),
+          )
+        : loadSlots();
+    inside("[data-retry]").onclick = start;
+    start();
+  }
+  const links = document.querySelectorAll<HTMLAnchorElement>("[data-booking]");
+  function followRoute() {
+    if (!account) return;
+    const invitation = new URLSearchParams(location.hash.slice(1)).get("invitation");
+    if (invitation) {
+      // Accept old links from the home page as well. Keep the token out of browser history.
+      history.replaceState(null, "", bookingPath);
+      dismiss();
+      open(invitation);
+    } else if (isBookingRoute()) {
+      if (calendar.hidden) open();
+    } else if (!calendar.hidden) dismiss();
+  }
+  window.addEventListener("popstate", followRoute);
+  window.addEventListener("hashchange", followRoute);
+  return (id?: string) => {
+    if (id === account) return;
+    dismiss();
+    account = id;
+    links.forEach((link) => (link.hidden = !id));
+    followRoute();
+  };
+}

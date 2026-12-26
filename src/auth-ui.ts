@@ -2,6 +2,8 @@ import { auth, type AuthUser } from "void/client";
 import "@hyperframes/player";
 import type { HyperframesPlayer } from "@hyperframes/player";
 import "./auth-ui.css";
+import { setupCalendarProfile } from "./booking-profile";
+import { setupBooking, isBookingRoute } from "./booking";
 
 type AuthView = "login" | "request-reset" | "reset-password" | "account";
 type AuthUIOptions = {
@@ -40,6 +42,7 @@ export function setupAuthUI({
     <div class="auth-welcome-movie"><div class="auth-welcome-sticker" aria-hidden="true">BONNE FÊTE<br />ET JOYEUX<br />TOUT! ✹</div><hyperframes-player id="auth-welcome-film" src="/montage/index.html" width="1920" height="1080" range-start="0" range-end="6" muted audio-locked loop disable-click-to-play assets-loading-ui="none" aria-hidden="true" tabindex="-1"></hyperframes-player><div class="auth-welcome-guests"><figure><img src="/photos/baby-boy.webp" alt="Baby Boy en chemise à flamants roses" /><figcaption>Baby Boy</figcaption></figure><figure><img src="/photos/etienne-accueil.webp" alt="Étienne au comptoir du restaurant" /><figcaption>Et-IA-nne s’invite</figcaption></figure><figure><img src="/photos/invite-party.webp" alt="Un invité en soirée" /><figcaption>Le party continue.</figcaption></figure></div><p>Tout le monde est prêt. Il manque juste toi.</p></div></div>
     <p class="auth-welcome-footer">Guirlandes allumées. Souvenirs bien au chaud.</p>`;
   document.body.appendChild(welcome);
+  const bookingSession = setupBooking();
   const welcomeFilm = welcome.querySelector<HyperframesPlayer>("#auth-welcome-film")!;
   const syncWelcomeMotion = () => {
     welcome.classList.toggle("auth-welcome-still", !welcomeMotion);
@@ -142,6 +145,7 @@ export function setupAuthUI({
       "aria-label",
       user ? `Ouvrir le compte de ${user.name || "mon compte"}` : "Se connecter au camping",
     );
+    bookingSession(user?.id);
     onSessionChange?.(user);
   };
 
@@ -152,8 +156,16 @@ export function setupAuthUI({
       const result = await auth.getSession();
       // A slow initial refresh must not erase a newer sign-in or sign-out.
       if (version !== sessionVersion || request !== refreshRequest || result.error) return;
+      const before = currentUser?.id;
       updateUser(result.data?.user ?? null);
-      if (dialog.open && view === "account") render(currentUser ? "account" : "login");
+      if (
+        !currentUser &&
+        (isBookingRoute() || location.hash.startsWith("#invitation=")) &&
+        !dialog.open
+      )
+        showLogin();
+      if (dialog.open && view === "account" && currentUser?.id !== before)
+        render(currentUser ? "account" : "login");
     } catch {
       // A network failure is not evidence that the existing session ended.
     }
@@ -184,6 +196,7 @@ export function setupAuthUI({
         .slice(0, 1)
         .toLocaleUpperCase("fr-CA");
       emailDraft = currentUser.email;
+      void setupCalendarProfile(content);
     } else if (view === "request-reset") {
       content.innerHTML = `${heading("On te garde une place.", "Reçois un lien par courriel pour définir ton premier mot de passe ou en choisir un nouveau.")}<form id="auth-reset-request"><label for="auth-email">Ton adresse courriel</label><input id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="ton@courriel.com" />${status}<button class="auth-primary" type="submit">Recevoir mon lien</button></form><button type="button" class="auth-secondary" data-auth-action="login">Revenir à la connexion</button>`;
       content.querySelector<HTMLInputElement>("#auth-email")!.value = emailDraft;
