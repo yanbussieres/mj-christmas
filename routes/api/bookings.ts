@@ -39,7 +39,12 @@ const request = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("agenda") }),
   z.strictObject({ action: z.literal("view"), token }),
   z.strictObject({ action: z.literal("alternatives"), token }),
-  z.strictObject({ action: z.literal("confirm"), ...change }),
+  z.strictObject({
+    action: z.literal("confirm"),
+    ...change,
+    // Older tabs omit this field. Give them a specific refresh instruction below.
+    reviewed: z.strictObject({ durationMinutes: time, theirs: z.boolean().nullable() }).optional(),
+  }),
   z.strictObject({ action: z.literal("reschedule"), ...change, next: time, durationMinutes }),
 ]);
 
@@ -219,6 +224,14 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
   let updated;
   if (data.action === "confirm") {
     if (info.status === "confirmed") return c.json(info);
+    if (
+      data.reviewed?.durationMinutes !== row.durationMinutes ||
+      data.reviewed.theirs !== info.protection.theirs
+    )
+      return c.json(
+        { error: "Actualise la page pour vérifier les deux réponses avant de confirmer." },
+        409,
+      );
     [updated] = await db
       .update(bookings)
       .set({ ...answer, awaiting: info.protection.theirs === null ? otherRole : "none" })

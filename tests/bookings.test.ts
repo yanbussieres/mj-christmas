@@ -68,6 +68,7 @@ const startsAt = Date.parse("2026-12-12T05:00Z"),
   next = startsAt + 4 * hour,
   later = startsAt + 8 * hour;
 const durationMinutes = 240;
+const reviewed = { durationMinutes, theirs: false };
 const commitments = { noPersonalQuestions: true, noPersonalDetails: true };
 const book = {
   ...commitments,
@@ -228,7 +229,7 @@ describe("rendez-vous privés", () => {
         status: "respond",
         protection: { mine: null, theirs: false },
       });
-      expect(await (await post({ ...confirm, protection: true })).json()).toMatchObject({
+      expect(await (await post({ ...confirm, reviewed, protection: true })).json()).toMatchObject({
         status: "confirmed",
         protection: { mine: true, theirs: false },
       });
@@ -240,6 +241,32 @@ describe("rendez-vous privés", () => {
       expect(JSON.stringify(mail.mock.calls)).not.toMatch(/protection|condom|pénétration/i);
     },
   );
+  it("refuse la confirmation depuis une ancienne page ou un récapitulatif périmé", async () => {
+    session.email = config.OWNER_EMAIL;
+    await post(book);
+    const token = link(0);
+    session.email = config.MJ_EMAIL;
+    const reply = { ...commitments, action: "confirm", token, startsAt, protection: true };
+    for (const stale of [
+      undefined,
+      { ...reviewed, theirs: true },
+      { ...reviewed, durationMinutes: 720 },
+    ]) {
+      const response = await post({ ...reply, reviewed: stale });
+      expect(response.status).toBe(409);
+      expect(await response.text()).toContain("Actualise");
+    }
+    expect(mail).toHaveBeenCalledTimes(2);
+    expect(await (await post({ action: "view", token })).json()).toMatchObject({
+      status: "respond",
+      protection: { mine: null, theirs: false },
+    });
+    expect(await (await post({ ...reply, reviewed })).json()).toMatchObject({
+      status: "confirmed",
+      protection: { mine: true, theirs: false },
+    });
+  });
+
   it("conserve les confirmations antérieures sans inventer de réponses", async () => {
     await post(book);
     const token = link(1);
@@ -261,7 +288,14 @@ describe("rendez-vous privés", () => {
       const guest = link(0),
         host = link(1);
       session.email = config.OWNER_EMAIL;
-      const confirm = { ...commitments, action: "confirm", token: guest, startsAt, protection };
+      const confirm = {
+        ...commitments,
+        action: "confirm",
+        reviewed,
+        token: guest,
+        startsAt,
+        protection,
+      };
       expect(await (await post(confirm)).json()).toMatchObject({
         status: "confirmed",
         canReschedule: false,
@@ -338,6 +372,7 @@ describe("rendez-vous privés", () => {
         await post({
           ...commitments,
           action: "confirm",
+          reviewed,
           token: host,
           startsAt: next,
           protection: true,
@@ -358,7 +393,14 @@ describe("rendez-vous privés", () => {
     session.email = config.OWNER_EMAIL;
     expect(
       await (
-        await post({ ...commitments, action: "confirm", token: guest, startsAt, protection: false })
+        await post({
+          ...commitments,
+          action: "confirm",
+          reviewed,
+          token: guest,
+          startsAt,
+          protection: false,
+        })
       ).json(),
     ).toMatchObject({
       status: "confirmed",
@@ -454,7 +496,7 @@ describe("rendez-vous privés", () => {
     const token = link(0);
     session.email = config.OWNER_EMAIL;
     const confirm = { ...commitments, action: "confirm", token, startsAt, protection: true };
-    await post(confirm);
+    await post({ ...confirm, reviewed });
     const agenda = async () => (await post({ action: "agenda" })).json();
     expect(await agenda()).toMatchObject([{ status: "confirmed" }]);
     for (const time of [startsAt, next - 1]) {
@@ -558,7 +600,14 @@ describe("rendez-vous privés", () => {
       200,
     );
     session.email = config.OWNER_EMAIL;
-    const confirm = { ...commitments, action: "confirm", protection: true, token: guest, startsAt };
+    const confirm = {
+      ...commitments,
+      action: "confirm",
+      reviewed: { durationMinutes, theirs: true },
+      protection: true,
+      token: guest,
+      startsAt,
+    };
     expect((await post(confirm)).status).toBe(200);
     expect((await post(confirm)).status).toBe(200);
     expect(mail).toHaveBeenCalledTimes(10);
@@ -612,6 +661,7 @@ describe("Telnyx booking notifications", () => {
     await post({
       ...commitments,
       action: "confirm",
+      reviewed: { durationMinutes, theirs: true },
       protection: true,
       token: link(1),
       startsAt: next,
@@ -681,7 +731,14 @@ describe("profils de rendez-vous", () => {
     config.TELNYX_API_KEY = "fake";
     await post(book);
     session.email = config.OWNER_EMAIL;
-    await post({ ...commitments, action: "confirm", protection: true, token: link(0), startsAt });
+    await post({
+      ...commitments,
+      action: "confirm",
+      reviewed,
+      protection: true,
+      token: link(0),
+      startsAt,
+    });
     await runCron(startsAt - 12 * hour);
     await runCron(cutoff(startsAt));
     expect(capture).toHaveBeenCalledTimes(9);

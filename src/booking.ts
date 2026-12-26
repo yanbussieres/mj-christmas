@@ -59,6 +59,13 @@ const bookingQuestions = `
 const answerLabel = (answer: boolean | null) =>
   answer === null ? "En attente" : answer ? "Oui" : "Non";
 const warning = "Un courriel n’a pas pu être envoyé. Communique avec l’autre personne.";
+function answerComparison({ mine, theirs }: Appointment["protection"]) {
+  return `<div class="bk-answers bk-comparison" aria-live="polite">
+    <strong>Faut-il prévoir l’utilisation d’un condom?</strong>
+    <div><span data-other></span><b>${answerLabel(theirs)}</b></div>
+    <div>Toi<b data-mine>${answerLabel(mine)}</b></div>
+  </div>`;
+}
 const smsWarning = "Le rendez-vous est enregistré, mais l’envoi du texto n’a pas pu être confirmé.";
 const emptyForm = () => ({ note: "", reminder: true });
 const back = '<button class="bk-link" data-back>← Retour</button>';
@@ -175,6 +182,8 @@ export function setupBooking() {
       }
     };
     question.onchange = () => {
+      const mine = next.querySelector("[data-mine]");
+      if (mine) mine.textContent = question.querySelector<HTMLInputElement>("input:checked")!.value;
       next.hidden = false;
       next.scrollIntoView({ block: "nearest" });
     };
@@ -226,11 +235,12 @@ export function setupBooking() {
     function fillSummary() {
       inside("h3").textContent = "Avec " + info.withName;
       if (info.note) inside(".bk-note").textContent = info.note;
-      const other = calendar.querySelector("[data-other]");
-      if (other) other.textContent = info.withName;
+      calendar
+        .querySelectorAll("[data-other]")
+        .forEach((other) => (other.textContent = info.withName));
     }
     if (info.status === "respond") {
-      const response = `<div class="bk-answers">Condom à prévoir · <span data-other></span> · ${answerLabel(info.protection.theirs)}</div>`;
+      const response = `<div class="bk-answers bk-response">Condom à prévoir · <span data-other></span> · <b>${answerLabel(info.protection.theirs)}</b></div>`;
       page(
         statusLabels.respond,
         `
@@ -250,6 +260,7 @@ export function setupBooking() {
             ${response}
             ${bookingQuestions}
             <div class="bk-review" data-followup hidden>
+              ${answerComparison(info.protection)}
               <strong>Une fois confirmé, le rendez-vous ne pourra plus être déplacé.</strong>
               <button class="bk-primary" data-confirm>Confirmer définitivement le rendez-vous</button>
             </div>
@@ -268,15 +279,7 @@ export function setupBooking() {
         `
         <div class="bk-summary">${summary}
           <p>${confirmed ? "Ce rendez-vous est définitif. L’heure et la durée sont fixes." : info.status === "unconfirmed" ? "L’heure de début est passée sans confirmation." : "La plage est réservée en attendant une réponse."}</p>
-          ${
-            confirmed && info.protection.mine === null
-              ? ""
-              : `
-            <div class="bk-answers"><strong>Faut-il prévoir l’utilisation d’un condom?</strong>
-              <span>Toi · ${answerLabel(info.protection.mine)}</span>
-              <span><span data-other></span> · ${answerLabel(info.protection.theirs)}</span>
-            </div>`
-          }
+          ${confirmed && info.protection.mine === null ? "" : answerComparison(info.protection)}
           <a class="button green" href="/">Retour à l’accueil</a>
         </div>`,
       );
@@ -292,11 +295,18 @@ export function setupBooking() {
     if (!answers) return;
     void run(async (signal) => {
       const updated = await request<Appointment>(signal, {
-        action: proposal ? "reschedule" : "confirm",
         token,
         startsAt: appointment!.startsAt,
         ...answers,
-        ...proposal,
+        ...(proposal
+          ? { action: "reschedule", ...proposal }
+          : {
+              action: "confirm",
+              reviewed: {
+                durationMinutes: appointment!.durationMinutes,
+                theirs: appointment!.protection.theirs,
+              },
+            }),
       });
       manage(updated);
     });
@@ -536,6 +546,25 @@ export function setupBooking() {
       if (calendar.hidden) open();
     } else if (!calendar.hidden) dismiss();
   }
+  // A phone may resume an old tab without requesting the new HTML.
+  const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src;
+  async function refreshOnResume() {
+    if (!import.meta.env.PROD || !entry || document.hidden || calendar.hidden || pending) return;
+    try {
+      const response = await fetch("/", { cache: "no-store", headers: { Accept: "text/html" } });
+      if (!response.ok) return;
+      const html = new DOMParser().parseFromString(await response.text(), "text/html");
+      const latest = html.querySelector('script[type="module"][src]')?.getAttribute("src");
+      if (latest && new URL(latest, response.url).href !== entry && !calendar.hidden && !pending)
+        location.reload();
+    } catch {
+      // A temporary network failure should leave the invitation usable.
+    }
+  }
+  document.addEventListener("visibilitychange", refreshOnResume);
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) void refreshOnResume();
+  });
   window.addEventListener("popstate", followRoute);
   window.addEventListener("hashchange", followRoute);
   return (id?: string) => {
