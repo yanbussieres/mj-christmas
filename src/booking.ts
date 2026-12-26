@@ -235,17 +235,14 @@ export function setupBooking() {
     function fillSummary() {
       inside("h3").textContent = "Avec " + info.withName;
       if (info.note) inside(".bk-note").textContent = info.note;
-      calendar
-        .querySelectorAll("[data-other]")
-        .forEach((other) => (other.textContent = info.withName));
+      const other = calendar.querySelector("[data-other]");
+      if (other) other.textContent = info.withName;
     }
     if (info.status === "respond") {
-      const response = `<div class="bk-answers bk-response">Condom à prévoir · <span data-other></span> · <b>${answerLabel(info.protection.theirs)}</b></div>`;
       page(
         statusLabels.respond,
         `
         <div class="bk-summary">${summary}
-          ${response}
           <h2>Est-ce que cette plage te convient?</h2>
           <button class="bk-primary" data-accept>Oui, passer à la confirmation</button>
           <button class="bk-outline" data-move>Non, proposer une autre heure</button>
@@ -257,7 +254,6 @@ export function setupBooking() {
           "Confirmer ma présence",
           `
           <div class="bk-summary">${summary}
-            ${response}
             ${bookingQuestions}
             <div class="bk-review" data-followup hidden>
               ${answerComparison(info.protection)}
