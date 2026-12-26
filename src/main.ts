@@ -303,7 +303,7 @@ chatDock.addEventListener("keydown", (event) => {
 const campingGame = setupCampingGame(document.querySelector<HTMLElement>("#camping-game")!, {
   active: false,
 });
-// Give the small-screen game its controls without floating launchers covering them.
+// Keep floating launchers clear of the game controls.
 new IntersectionObserver(
   ([entry]) => {
     document.documentElement.classList.toggle(
