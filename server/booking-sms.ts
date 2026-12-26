@@ -49,6 +49,17 @@ export async function sendBookingSms(booking: Booking, role: Role, event: keyof 
   });
 }
 
+export async function sendPlaybackNotice() {
+  const phone = await savedPhone("Yan");
+  if (!phone || !smsEnabled()) return;
+  await submitSms(
+    phone,
+    "Camping à MJ · La lecture de la vidéo « Suspendu jusqu’à nouvel ordre » a commencé sur le compte de Marie-Jade. STOP pour arrêter.",
+    undefined,
+    "Lecture de la vidéo",
+  );
+}
+
 export async function sendTestSms(phone: string) {
   return (
     smsEnabled() &&
@@ -63,6 +74,7 @@ async function submitSms(
   number: string,
   text: string,
   appointment?: { title: string; action: string; startsAt: number; durationMinutes: number },
+  title = appointment?.title ?? "Texto d’essai",
 ) {
   const to = canadianNumber(number);
   if (!to || to === env.TELNYX_FROM_NUMBER) return "failed";
@@ -87,7 +99,6 @@ async function submitSms(
       return "failed";
     }
   }
-  const title = appointment?.title ?? "Texto d’essai";
   try {
     const response = await fetch("https://api.telnyx.com/v2/messages", {
       method: "POST",

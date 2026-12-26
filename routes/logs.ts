@@ -3,7 +3,7 @@ import { db, desc, gt } from "void/db";
 import { env } from "void/env";
 import { html, raw } from "void/html";
 import { z } from "zod";
-import { smsReceipts } from "../db/schema";
+import { smsReceipts, videoPlays } from "../db/schema";
 import { ownCalendar } from "../server/booking-profiles";
 import { maskedJSON, maskText, receiptLifetime } from "../server/sms-receipts";
 import {
@@ -16,7 +16,7 @@ import {
 import styles from "../server/sms-logs.css?raw";
 
 const query = z.object({
-  view: z.enum(["delivery", "attempts"]).default("delivery"),
+  view: z.enum(["delivery", "attempts", "video"]).default("delivery"),
   page: z.coerce.number().int().min(1).max(10000).default(1),
   days: z.enum(["1", "7", "30"]).default("30"),
   message: z.uuid().optional(),
@@ -130,6 +130,36 @@ function delivery(item: Delivery, name: string, options: Options) {
 
 async function content(options: Options) {
   const { page, days, message, view } = options;
+  if (view === "video") {
+    const rows = await db
+      .select()
+      .from(videoPlays)
+      .orderBy(desc(videoPlays.startedAt))
+      .limit(pageSize + 1)
+      .offset((page - 1) * pageSize);
+    return html`<p>
+        « Suspendu jusqu’à nouvel ordre » · Une lecture par ouverture de page. La vidéo démarre
+        automatiquement. Une lecture ne prouve pas que la personne a regardé l’écran.
+      </p>
+      ${
+        rows.length
+          ? rows.slice(0, pageSize).map(
+              (row) =>
+                html`<article>
+                  <header>
+                    <h2>${row.viewer === "MJ" ? "Marie-Jade" : "Yan"}</h2>
+                    <span class="badge ${row.completedAt ? "success" : "pending"}"
+                      >${row.completedAt ? "Lecture complète" : "Lecture démarrée"}</span
+                    >
+                  </header>
+                  <p>Début · ${time(row.startedAt)}</p>
+                  ${row.completedAt ? html`<p>Première lecture complète · ${time(row.completedAt)}</p>` : ""}
+                </article>`,
+            )
+          : html`<p class="empty">Aucune lecture enregistrée.</p>`
+      }
+      ${pager(options, rows.length > pageSize)}`;
+  }
   if (message) {
     const result = await messageDetails(message);
     if (!result) return html`<p>Ce message n’est pas disponible.</p>`;
@@ -236,6 +266,7 @@ export const GET = defineHandler(async (c) => {
   const params = query.safeParse(c.req.query());
   if (!params.success) return c.text("Paramètres invalides.", 400);
   const options = params.data;
+  const heading = options.view === "video" ? "Lectures de la vidéo" : "Journal des textos";
   let body;
   try {
     body = await content(options);
@@ -251,18 +282,21 @@ export const GET = defineHandler(async (c) => {
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>Journal des textos · Le camping à MJ</title>
+          <title>${heading} · Le camping à MJ</title>
           <style>${raw(styles)}</style>
         </head>
         <body>
           <main>
             <header><a href="/">← Le camping à MJ</a><span>Yan · Heure du Québec</span></header>
-            <h1>Journal des textos</h1>
+            <h1>${heading}</h1>
             <header>
               <nav aria-label="Journal">
                 <a href="/logs" aria-current="${String(options.view === "delivery")}">Livraison</a>
                 <a href="/logs?view=attempts" aria-current="${String(options.view === "attempts")}"
                   >Envois</a
+                >
+                <a href="/logs?view=video" aria-current="${String(options.view === "video")}"
+                  >Vidéo</a
                 >
               </nav>
               <a href="">Actualiser ↻</a>

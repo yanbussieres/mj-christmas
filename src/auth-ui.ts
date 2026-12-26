@@ -7,6 +7,7 @@ import { setupBooking, isBookingRoute } from "./booking";
 
 type AuthView = "login" | "request-reset" | "reset-password" | "account";
 type AuthUIOptions = {
+  standalone?: boolean;
   onSessionChange?: (user: AuthUser | null) => void;
   appRoot?: HTMLElement;
 };
@@ -24,11 +25,12 @@ export function getCurrentUser() {
 }
 
 export function setupAuthUI({
+  standalone = false,
   onSessionChange,
   appRoot = document.querySelector<HTMLElement>("#app") ?? undefined,
 }: AuthUIOptions = {}) {
   const accountButton = document.querySelector<HTMLButtonElement>("#account-button");
-  if (!accountButton) throw new Error("Le bouton de compte est introuvable.");
+  if (!standalone && !accountButton) throw new Error("Le bouton de compte est introuvable.");
   if (document.querySelector("#auth-dialog")) return;
 
   const welcomeMotion = true;
@@ -42,7 +44,7 @@ export function setupAuthUI({
     <div class="auth-welcome-movie"><div class="auth-welcome-sticker" aria-hidden="true">BONNE FÊTE<br />ET JOYEUX<br />TOUT! ✹</div><hyperframes-player id="auth-welcome-film" src="/montage/index.html" width="1920" height="1080" range-start="0" range-end="6" muted audio-locked loop disable-click-to-play assets-loading-ui="none" aria-hidden="true" tabindex="-1"></hyperframes-player><div class="auth-welcome-guests"><figure><img src="/photos/baby-boy.webp" alt="Baby Boy en chemise à flamants roses" /><figcaption>Baby Boy</figcaption></figure><figure><img src="/photos/etienne-accueil.webp" alt="Étienne au comptoir du restaurant" /><figcaption>Et-IA-nne s’invite</figcaption></figure><figure><img src="/photos/invite-party.webp" alt="Un invité en soirée" /><figcaption>Le party continue.</figcaption></figure></div><p>Tout le monde est prêt. Il manque juste toi.</p></div></div>
     <p class="auth-welcome-footer">Guirlandes allumées. Souvenirs bien au chaud.</p>`;
   document.body.appendChild(welcome);
-  const bookingSession = setupBooking();
+  const bookingSession = standalone ? undefined : setupBooking();
   const welcomeFilm = welcome.querySelector<HyperframesPlayer>("#auth-welcome-film")!;
   const syncWelcomeMotion = () => {
     welcome.classList.toggle("auth-welcome-still", !welcomeMotion);
@@ -140,12 +142,13 @@ export function setupAuthUI({
       else appRoot.setAttribute("aria-hidden", "true");
     }
     syncWelcomeMotion();
-    accountButton.textContent = user ? `Mon compte · ${user.name || "Campeur"}` : "Se connecter";
-    accountButton.setAttribute(
+    if (accountButton)
+      accountButton.textContent = user ? `Mon compte · ${user.name || "Campeur"}` : "Se connecter";
+    accountButton?.setAttribute(
       "aria-label",
       user ? `Ouvrir le compte de ${user.name || "mon compte"}` : "Se connecter au camping",
     );
-    bookingSession(user?.id);
+    bookingSession?.(user?.id);
     onSessionChange?.(user);
   };
 
@@ -160,7 +163,7 @@ export function setupAuthUI({
       updateUser(result.data?.user ?? null);
       if (
         !currentUser &&
-        (isBookingRoute() || location.hash.startsWith("#invitation=")) &&
+        (standalone || isBookingRoute() || location.hash.startsWith("#invitation=")) &&
         !dialog.open
       )
         showLogin();
@@ -318,7 +321,7 @@ export function setupAuthUI({
     if (!busy) render(resetToken ? "reset-password" : currentUser ? "account" : "login");
     if (!dialog.open) dialog.showModal();
   };
-  accountButton.addEventListener("click", openLogin);
+  accountButton?.addEventListener("click", openLogin);
   window.addEventListener("focus", () => {
     void refreshSession();
   });

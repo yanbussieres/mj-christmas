@@ -20,6 +20,12 @@ Le calendrier privé des deux personnes se trouve à [/rdv](https://camping.chri
 
 Le serveur associe chaque compte à un numéro canadien fixe. Le formulaire ne permet de choisir ni l’expéditeur ni le destinataire. Connaître un numéro ou recevoir un lien transféré ne donne aucun accès. Les anciens liens privés exigent toujours la session du compte auquel ils sont destinés.
 
+### Vidéo privée
+
+Sur `/rendez-vous`, la connexion précède le chargement de la vidéo. Le serveur vérifie le compte pour le fichier et chaque événement. La vidéo n’est pas un fichier public. Le [journal des lectures](/logs?view=video), réservé à Yan, indique le compte, le début de lecture et le moment où la durée de la vidéo a été lue au premier plan. Le démarrage est automatique et ne prouve pas que la personne a regardé l’écran.
+
+Une ouverture produit au plus une entrée dans `suspension_plays`. La première lecture du compte de Marie-Jade déclenche une seule tentative de texto à Yan si les textos sont activés. Les boucles et les rechargements ne renvoient pas cet avis. Conserver la première ligne de Marie-Jade pour éviter de réarmer cet avis.
+
 ### États du rendez-vous
 
 ```mermaid

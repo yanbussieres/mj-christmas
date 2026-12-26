@@ -7,6 +7,7 @@ import { sendEmail } from "void/email";
 import journal from "../db/migrations/meta/_journal.json";
 import { GET as readProfile, POST as writeProfile } from "../routes/api/booking-profile";
 import { GET, POST } from "../routes/api/bookings";
+import { GET as video, POST as watch } from "../routes/api/suspension";
 import { GET as logs } from "../routes/logs";
 import { runReminders as runCron } from "../crons/booking-reminders";
 import { cutoff, type AgendaEntry, type Availability } from "../shared/booking";
@@ -46,6 +47,8 @@ const smsFetch = vi.fn<typeof fetch>();
 
 const app = new Hono<CloudEnv>()
   .get("/", GET as Handler<CloudEnv>)
+  .get("/video", video as Handler<CloudEnv>)
+  .post("/video", watch as Handler<CloudEnv>)
   .get("/logs", logs as Handler<CloudEnv>)
   .post("/", POST as Handler<CloudEnv>)
   .get("/profile", readProfile as Handler<CloudEnv>)
@@ -983,5 +986,68 @@ describe("journal des textos", () => {
     sqlite.exec("DROP TABLE sms_receipts");
     expect((await profile({ action: "test" })).status).toBe(200);
     expect(smsFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("vidéo privée", () => {
+  const playback = "8a202703-36a3-4b26-9b2c-44a78deb49a7";
+  const start = { playback, event: "start" };
+  const report = (body: object) => post(body, undefined, "/video");
+  const log = () => app.request("/logs?view=video");
+  it("refuse les visiteurs, comptes non vérifiés et tentatives d’usurpation", async () => {
+    for (const who of ["", "other@example.com", config.MJ_EMAIL]) {
+      session.email = who;
+      session.verified = who !== config.MJ_EMAIL;
+      expect((await app.request("/video")).status).toBe(403);
+      expect((await report(start)).status).toBe(403);
+      expect((await log()).status).toBe(403);
+    }
+    session.verified = true;
+    expect((await report({ ...start, viewer: "Yan" })).status).toBe(400);
+    expect((await post(start, "https://example.org", "/video")).status).toBe(403);
+    expect((await log()).status).toBe(403);
+    expect(smsFetch).not.toHaveBeenCalled();
+  });
+  it("réserve le fichier aux comptes connectés et ne compte pas le téléchargement", async () => {
+    for (const email of [config.OWNER_EMAIL, config.MJ_EMAIL]) {
+      session.email = email;
+      const response = await app.request("/video");
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      expect(response.headers.get("content-type")).toContain("video/mp4");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      expect(bytes.byteLength).toBeGreaterThan(1000000);
+      expect(new TextDecoder().decode(bytes.slice(4, 8))).toBe("ftyp");
+    }
+    expect(smsFetch).not.toHaveBeenCalled();
+    session.email = config.OWNER_EMAIL;
+    expect(await (await log()).text()).toContain("Aucune lecture");
+  });
+  it("signale uniquement la première lecture de MJ à Yan, même après un rechargement", async () => {
+    session.email = config.OWNER_EMAIL;
+    await report(start);
+    expect(smsFetch).not.toHaveBeenCalled();
+    session.email = config.MJ_EMAIL;
+    expect((await report(start)).status).toBe(204);
+    await report(start);
+    await report({ playback, event: "complete" });
+    await report({ ...start, playback: crypto.randomUUID() });
+    expect(smsFetch).toHaveBeenCalledTimes(1);
+    const sms = JSON.parse(smsFetch.mock.calls[0][1]!.body as string);
+    expect(sms.to).toBe(config.OWNER_SMS_NUMBER);
+    expect(sms.text).toContain("Marie-Jade");
+    session.email = config.OWNER_EMAIL;
+    const page = await (await log()).text();
+    expect(page.match(/<h2>Marie-Jade/g)).toHaveLength(2);
+    expect(page.match(/<h2>Yan/g)).toHaveLength(1);
+    expect(page.match(/>Lecture complète</g)).toHaveLength(1);
+    expect(page).not.toContain(playback);
+  });
+  it("respecte le refus de textos de Yan", async () => {
+    session.email = config.OWNER_EMAIL;
+    await profile({ action: "save", consent: false, name: "Yan", photo: null });
+    session.email = config.MJ_EMAIL;
+    await report(start);
+    expect(smsFetch).not.toHaveBeenCalled();
   });
 });

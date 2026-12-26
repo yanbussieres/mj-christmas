@@ -9,6 +9,17 @@ import {
   type SQLiteTriggerRows,
 } from "void/schema-d1";
 
+export const videoPlays = sqliteTable(
+  "suspension_plays",
+  {
+    viewer: text("viewer", { enum: hosts }).notNull(),
+    playback: text("playback").notNull(),
+    startedAt: integer("started_at").notNull(),
+    completedAt: integer("completed_at"),
+  },
+  (table) => [primaryKey({ columns: [table.viewer, table.playback] })],
+);
+
 export const sudokuProgress = sqliteTable(
   "sudoku_progress",
   {

@@ -59,3 +59,11 @@
 .sound:not(.enabled) .audible {
   display: none;
 }
+.suspension small {
+  color: #435d51;
+  text-align: center;
+  font:
+    0.85rem/1.4 system-ui,
+    sans-serif;
+  max-width: 58ch;
+}
