@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import room, { clientMessageSchema } from "../routes/chat.ws";
 
 const sessionLookup = vi.hoisted(() => ({ email: "mariejade.b@hotmail.com" as string | null }));
-vi.mock("void/auth", () => ({ getSession: () => ({ session: { id: "session-mj" } }) }));
+vi.mock("void/auth", () => ({
+  getSession: () => ({ session: { id: "session-mj", expiresAt: new Date(Date.now() + 60000) } }),
+}));
 vi.mock("void/db", () => {
   const query = {
     from: () => query,
@@ -35,22 +37,35 @@ function fixture() {
     transaction: async (fn: (tx: typeof transaction) => Promise<unknown>) => fn(transaction),
   };
   const connection = {
-    state: { sessionId: "session-mj", userId: "mj" },
+    id: "mj-tab",
+    state: {
+      sessionId: "session-mj",
+      userId: "mj",
+      name: "MJ",
+      receivesPresence: true,
+      expiresAt: Date.now() + 60000,
+      typingUntil: 0,
+    } as unknown,
     close: vi.fn(),
     send: vi.fn(),
-    setState: vi.fn(),
+    setState(state: unknown) {
+      this.state = state;
+    },
   };
+  const connections = [connection];
   const broadcast = vi.fn();
   const context = {
     env,
+    request: new Request("https://example.org/chat?presence"),
     user: { id: "mj", email: env.MJ_EMAIL },
     connection,
     storage,
-    room: { broadcast, getConnections: () => [connection] },
+    room: { broadcast, getConnections: () => connections },
   };
   return {
     stored,
     connection,
+    connections,
     broadcast,
     context: context as unknown as Parameters<NonNullable<typeof room.onMessage>>[0],
   };
@@ -61,6 +76,77 @@ beforeEach(() => {
   sessionLookup.email = env.MJ_EMAIL;
 });
 describe("private chat", () => {
+  it("reports each person once until their last tab closes and excludes expired sessions", async () => {
+    const { context, connections, connection, broadcast } = fixture();
+    const yan = fixture().connection;
+    yan.id = "yan-tab";
+    const yanContext = {
+      ...context,
+      connection: yan,
+      user: { ...context.user!, id: "yan", email: env.OWNER_EMAIL },
+    };
+    connections.push(yan);
+    await room.onConnect!(yanContext);
+    const second = { ...connection, id: "second" };
+    connections.push(second);
+    await room.onClose!(context);
+    expect(broadcast).toHaveBeenLastCalledWith(
+      {
+        type: "chat.presence",
+        people: [
+          { name: "Yan", userId: "yan", typingMs: 0 },
+          { name: "MJ", userId: "mj", typingMs: 0 },
+        ],
+      },
+      ["mj-tab"],
+    );
+    connections.shift();
+    await room.onClose!({ ...context, connection: second });
+    expect(broadcast).toHaveBeenLastCalledWith(
+      {
+        type: "chat.presence",
+        people: [{ name: "Yan", userId: "yan", typingMs: 0 }],
+      },
+      ["second"],
+    );
+    second.setState({
+      sessionId: "expired",
+      userId: "mj",
+      name: "MJ",
+      expiresAt: 0,
+      receivesPresence: true,
+      typingUntil: 0,
+    });
+    await room.onClose!(yanContext);
+    expect(broadcast).toHaveBeenLastCalledWith({ type: "chat.presence", people: [] }, [
+      "yan-tab",
+      "second",
+    ]);
+  });
+  it("keeps typing private to the room, temporary and out of history and notifications", async () => {
+    const { context, stored, broadcast } = fixture();
+    const typing = { type: "chat.typing" as const, active: true };
+    expect(clientMessageSchema.safeParse({ ...typing, text: "draft" }).success).toBe(false);
+    expect(clientMessageSchema.safeParse({ ...typing, name: "Yan" }).success).toBe(false);
+    await room.onMessage!(context, typing);
+    const person = broadcast.mock.calls[0][0].people[0];
+    expect(person.name).toBe("MJ");
+    expect(person.typingMs).toBeGreaterThan(0);
+    expect(person.typingMs).toBeLessThanOrEqual(4000);
+    await room.onMessage!(context, { ...typing, active: false });
+    expect(broadcast.mock.calls[1][0].people[0].typingMs).toBe(0);
+    expect(stored.size).toBe(0);
+    expect(queueActivity).not.toHaveBeenCalled();
+  });
+  it("removes every tab of a revoked session immediately", async () => {
+    const { context, connections, connection, broadcast } = fixture();
+    connections.push({ ...connection, id: "other-tab" });
+    expect(await room.actions!.revokeSession(context, "session-mj", 4001)).toEqual({ closed: 2 });
+    expect(broadcast).toHaveBeenCalledWith({ type: "chat.presence", people: [] }, [
+      "mj-tab",
+      "other-tab",
+    ]);
+  });
   it("denies a missing session or any third account", async () => {
     expect((await room.onBeforeConnect!({ user: null, env } as never))?.status).toBe(401);
     expect(

@@ -16,14 +16,22 @@ export const chatMessageSchema = z.object({
   createdAt: z.iso.datetime(),
   sequence: z.number().int().positive(),
 });
-export const clientMessageSchema = z
-  .object({
+const participant = z.enum(["MJ", "Yan"]);
+export const clientMessageSchema = z.discriminatedUnion("type", [
+  z.strictObject({
     type: z.literal("chat.message"),
     id: z.uuid(),
     text: z.string().trim().min(1).max(1000),
-  })
-  .strict();
+  }),
+  z.strictObject({ type: z.literal("chat.typing"), active: z.boolean() }),
+]);
+const presenceSchema = z.object({
+  userId: z.string(),
+  name: participant,
+  typingMs: z.number().nonnegative(),
+});
 const serverMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("chat.presence"), people: z.array(presenceSchema).max(2) }),
   z.object({ type: z.literal("chat.history"), messages: z.array(chatMessageSchema).max(100) }),
   z.object({ type: z.literal("chat.message"), message: chatMessageSchema }),
   z.object({ type: z.literal("chat.error"), message: z.string() }),
@@ -34,9 +42,40 @@ const serverMessageSchema = z.discriminatedUnion("type", [
     message: z.string(),
   }),
 ]);
-const connectionStateSchema = z.object({ sessionId: z.string(), userId: z.string() });
+const connectionStateSchema = z.object({
+  sessionId: z.string(),
+  userId: z.string(),
+  name: participant,
+  expiresAt: z.number(),
+  receivesPresence: z.boolean(),
+  typingUntil: z.number(),
+});
 type ChatMessage = z.infer<typeof chatMessageSchema>;
 type ChatContext = RoomContext<z.infer<typeof serverMessageSchema>>;
+function participantName(email: string, env: ChatContext["env"]) {
+  return email.trim().toLowerCase() === String(env.OWNER_EMAIL).toLowerCase() ? "Yan" : "MJ";
+}
+
+// Each tab has its own socket. Keep the longest active typing interval per person.
+function broadcastPresence(room: ChatContext["room"], leavingId?: string) {
+  const people = new Map<string, z.infer<typeof presenceSchema>>();
+  const excluded: string[] = [];
+  const now = Date.now();
+  for (const connection of room.getConnections()) {
+    const state = connectionStateSchema.safeParse(connection.state);
+    if (connection.id === leavingId || !state.success || state.data.expiresAt <= now) {
+      excluded.push(connection.id);
+      continue;
+    }
+    // Older tabs can reconnect after a release but only understand chat messages.
+    if (!state.data.receivesPresence) excluded.push(connection.id);
+    const { name, userId, typingUntil } = state.data;
+    const typingMs = Math.max(people.get(name)?.typingMs ?? 0, typingUntil - now);
+    people.set(name, { name, userId, typingMs });
+  }
+  return room.broadcast({ type: "chat.presence", people: [...people.values()] }, excluded);
+}
+
 type ChefJob = {
   status: "pending" | "failed" | "done";
   attempt: number;
@@ -50,8 +89,10 @@ async function closeExpiredConnections(context: ChatContext) {
     const current = connected.success
       ? await liveSession(connected.data.sessionId, connected.data.userId)
       : null;
-    if (!current || !isAllowedEmail(current.email, context.env))
+    if (!current || !isAllowedEmail(current.email, context.env)) {
+      connection.setState(null);
       connection.close(4001, "Session terminée");
+    }
   }
 }
 async function summonChef(context: ChatContext, trigger: ChatMessage) {
@@ -195,7 +236,15 @@ export default defineRoom({
       context.connection.close(4001, "Session terminée");
       return;
     }
-    context.connection.setState({ sessionId: session.id, userId: context.user.id });
+    context.connection.setState({
+      sessionId: session.id,
+      userId: context.user.id,
+      name: participantName(context.user.email, context.env),
+      expiresAt: new Date(session.expiresAt).getTime(),
+      receivesPresence: new URL(context.request.url).searchParams.has("presence"),
+      typingUntil: 0,
+    });
+    await broadcastPresence(context.room);
     const history = (await context.storage.get<ChatMessage[]>("history")) ?? [];
     await context.connection.send({ type: "chat.history", messages: history.slice(-100) });
     // Offer explicit recovery after an interrupted model call; never summon on reconnect.
@@ -212,6 +261,9 @@ export default defineRoom({
         });
     }
   },
+  onClose(context) {
+    return broadcastPresence(context.room, context.connection.id);
+  },
   async onMessage(context, event) {
     const state = connectionStateSchema.safeParse(context.connection.state);
     if (!state.success || !context.user) {
@@ -220,7 +272,16 @@ export default defineRoom({
     }
     const session = await liveSession(state.data.sessionId, state.data.userId);
     if (!session || !isAllowedEmail(session.email, context.env)) {
+      context.connection.setState(null);
       context.connection.close(4001, "Session terminée");
+      return;
+    }
+    if (event.type === "chat.typing") {
+      context.connection.setState({
+        ...state.data,
+        typingUntil: event.active ? Date.now() + 4000 : 0,
+      });
+      await broadcastPresence(context.room);
       return;
     }
     const outcome = await context.storage.transaction(async (transaction) => {
@@ -232,10 +293,7 @@ export default defineRoom({
         id: event.id,
         text: event.text,
         userId: state.data.userId,
-        name:
-          session.email.toLowerCase() === String(context.env.OWNER_EMAIL).toLowerCase()
-            ? "Yan"
-            : "MJ",
+        name: participantName(session.email, context.env),
         createdAt: new Date().toISOString(),
         sequence,
       };
@@ -265,15 +323,17 @@ export default defineRoom({
     if (mentionsChef(outcome.message.text)) await summonChef(context, outcome.message);
   },
   actions: {
-    revokeSession(context, sessionId: string, code: number) {
+    async revokeSession(context, sessionId: string, code: number) {
       let closed = 0;
       for (const connection of context.room.getConnections()) {
         const state = connectionStateSchema.safeParse(connection.state);
         if (state.success && state.data.sessionId === sessionId) {
+          connection.setState(null);
           connection.close(code, "Session terminée");
           closed++;
         }
       }
+      if (closed) await broadcastPresence(context.room);
       return { closed };
     },
   },

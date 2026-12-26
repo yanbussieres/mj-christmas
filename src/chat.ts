@@ -22,6 +22,7 @@ export function setupChat(
     <small></small>`;
   container.innerHTML = `
     <ol class="chat-messages" aria-label="Votre conversation commune avec Et-IA-nne" aria-live="polite" aria-relevant="additions" tabindex="0"></ol>
+    <div class="chat-typing" role="status"><span></span><i aria-hidden="true"></i></div>
     <div class="chat-chef-jobs" role="status"></div>
     <button type="button" class="chat-voice-stop" hidden>Arrêter la voix</button>
     <form class="chat-form">
@@ -37,8 +38,44 @@ export function setupChat(
     </form>`;
   const list = container.querySelector<HTMLOListElement>(".chat-messages")!;
   const status = panel.querySelector<HTMLElement>(".chat-connection")!;
-  status.textContent = "Connexion…";
-  status.classList.remove("online");
+  const launcher = document.querySelector<HTMLElement>("#chat-people")!;
+  const typing = container.querySelector<HTMLElement>(".chat-typing span")!;
+  let typingTimer: ReturnType<typeof setTimeout> | undefined;
+  let previousPeople: string | undefined;
+  function showTyping(name = "", duration = 0) {
+    clearTimeout(typingTimer);
+    const label = duration > 0 ? `${name} écrit` : "";
+    if (typing.textContent !== label) {
+      const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
+      typing.textContent = label;
+      if (atBottom) list.scrollTop = list.scrollHeight;
+    }
+    if (duration > 0) typingTimer = setTimeout(() => showTyping(), duration);
+  }
+  function showConnection(message: string) {
+    previousPeople = undefined;
+    status.textContent = message;
+    launcher.replaceChildren();
+    showTyping();
+  }
+  function showPeople(online: string[]) {
+    const key = online.sort().join(",");
+    if (previousPeople === key) return;
+    previousPeople = key;
+    const people = (["MJ", "Yan"] as const).map((name) => {
+      const person = document.createElement("span");
+      const connected = online.includes(name);
+      person.className = connected ? "chat-person online" : "chat-person";
+      person.title = `${name} ${connected ? "en ligne" : "hors ligne"}`;
+      person.setAttribute("role", "img");
+      person.setAttribute("aria-label", person.title);
+      person.textContent = name;
+      return person;
+    });
+    status.replaceChildren(...people, " · Et-IA-nne");
+    launcher.replaceChildren(...people.map((person) => person.cloneNode(true)));
+  }
+  showConnection("Connexion…");
   const feedback = container.querySelector<HTMLElement>(".chat-feedback")!;
   const form = container.querySelector<HTMLFormElement>("form")!;
   const input = container.querySelector<HTMLTextAreaElement>("textarea")!;
@@ -133,10 +170,21 @@ export function setupChat(
   const clock = new Intl.DateTimeFormat("fr-CA", { timeStyle: "short" });
   const day = new Intl.DateTimeFormat("fr-CA", { day: "numeric", month: "short" });
   const fullDate = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short", timeStyle: "short" });
-  const socket = connect("/chat");
+  const socket = connect("/chat", {
+    heartbeat: 30000,
+    createWebSocket: (url) => new WebSocket(`${url}?presence`),
+  });
   const seen = new Set<string>();
   const pending = new Map<string, string>();
   let online = false;
+  let lastTyping = 0;
+  function reportTyping(active: boolean) {
+    if (!online || disposed) return;
+    const now = Date.now();
+    if (active ? now - lastTyping < 2000 : !lastTyping) return;
+    lastTyping = active ? now : 0;
+    socket.send({ type: "chat.typing", active });
+  }
   const draftKey = `camping-chat-draft-${userId}`;
   try {
     input.value = localStorage.getItem(draftKey) || "";
@@ -144,45 +192,49 @@ export function setupChat(
     /* Storage is optional. */
   }
   input.addEventListener("input", () => {
+    reportTyping(Boolean(input.value.trim()));
     try {
       localStorage.setItem(draftKey, input.value);
     } catch {
       /* Storage is optional. */
     }
   });
+  input.addEventListener("blur", () => reportTyping(false));
   list.addEventListener("scroll", () => activity?.read());
   socket.on("open", () => {
     if (disposed) return;
     online = true;
-    status.textContent = "MJ · Yan · Et-IA-nne";
-    status.classList.add("online");
+    showConnection("En ligne");
     input.disabled = false;
     button.disabled = false;
     for (const [id, text] of pending) socket.send({ type: "chat.message", id, text });
   });
   socket.on("close", (event) => {
     if (disposed) return;
-    status.classList.remove("online");
+    online = false;
+    lastTyping = 0;
+    button.disabled = true;
     if (event.code === 4001) {
-      online = false;
       input.disabled = true;
-      button.disabled = true;
       socket.close();
       stopSpeech();
-      status.textContent = "Session terminée. Reconnecte-toi.";
+      showConnection("Session terminée. Reconnecte-toi.");
       return;
     }
-    online = false;
-    button.disabled = true;
-    status.textContent = "Reconnexion… ton brouillon reste ici.";
+    showConnection("Reconnexion… ton brouillon reste ici.");
   });
   socket.on("error", () => {
     if (disposed) return;
-    status.classList.remove("online");
-    status.textContent = "Connexion interrompue. On réessaie…";
+    showConnection("Connexion interrompue. On réessaie…");
   });
   socket.on("message", (event) => {
     if (disposed) return;
+    if (event.type === "chat.presence") {
+      showPeople(event.people.map((person) => person.name));
+      const other = event.people.find((person) => person.userId !== userId);
+      showTyping(other?.name, other?.typingMs);
+      return;
+    }
     if (event.type === "chat.chef-status") {
       const timer = retryTimers.get(event.requestId);
       if (timer) clearTimeout(timer);
@@ -304,6 +356,7 @@ export function setupChat(
     const id = crypto.randomUUID();
     pending.set(id, text);
     ownMessages.set(id, text);
+    reportTyping(false);
     socket.send({ type: "chat.message", id, text });
     input.value = "";
     try {
@@ -315,6 +368,7 @@ export function setupChat(
   });
   return () => {
     disposed = true;
+    showConnection("");
     speech?.removeEventListener("voiceschanged", loadVoices);
     stopSpeech();
     retryTimers.forEach((timer) => clearTimeout(timer));

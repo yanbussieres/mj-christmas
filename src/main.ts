@@ -118,7 +118,13 @@ document.querySelector<HTMLDivElement>("#app")!.innerHTML = `
     </div>
     <aside id="dames" class="checkers-dock" hidden><button class="chat-bubble" popovertarget="checkers-panel" aria-label="Ouvrir notre partie de dames">♛ Les dames</button><div id="checkers-panel" popover role="dialog" aria-label="Notre partie de dames"><div class="chat-panel-bar"><strong>♛ MJ contre Yan</strong><button popovertarget="checkers-panel" popovertargetaction="hide" aria-label="Réduire les dames">✕</button></div>${activitySettings}<div id="checkers-container"></div></div></aside>
     <aside id="jasette" class="chat-dock" aria-label="La jasette à trois" hidden>
-      <button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false"><span aria-hidden="true">☏</span> La jasette</button>
+      <button id="chat-toggle" class="chat-bubble" aria-controls="chat-panel" aria-expanded="false" aria-describedby="chat-people">
+        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21.5 11.25c0 4.8-4.25 8.5-9.5 8.5a11 11 0 0 1-4-.75l-5 2 1.45-4.6A7.8 7.8 0 0 1 2.5 11.25c0-4.8 4.25-8.5 9.5-8.5s9.5 3.7 9.5 8.5Z"/>
+          <path d="M8 11.25h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.6"/>
+        </svg>
+        <span>La jasette<span id="chat-people"></span></span>
+      </button>
       <div id="chat-panel" class="chat-panel" role="dialog" aria-labelledby="chat-title" hidden>
         <div class="chat-panel-bar">
           <div>

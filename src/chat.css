@@ -18,14 +18,104 @@
   color: #e2ecdf;
   font-size: 0.82rem;
 }
-.chat-connection.online::before {
+#chat-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  min-height: 48px;
+  text-align: left;
+  line-height: 1.25;
+}
+#chat-toggle span {
+  margin: 0;
+}
+#chat-toggle[aria-expanded="true"] svg {
+  transform: scaleY(-1);
+}
+#chat-people:not(:empty) {
+  display: flex;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.chat-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.chat-person + .chat-person {
+  padding-left: 10px;
+}
+.chat-person::before {
   content: "";
-  display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: 6px;
   border-radius: 50%;
-  background: #9bdda2;
+  border: 1.5px solid #bdcfc7;
+}
+.chat-person.online::before {
+  border-color: #8fea9d;
+  background: #8fea9d;
+}
+@media (max-width: 480px) {
+  #chat-toggle {
+    padding: 6px 12px;
+    gap: 6px;
+  }
+  #chat-toggle .activity-badge {
+    position: absolute;
+    top: -7px;
+    right: -5px;
+    text-align: center;
+  }
+}
+.chat-typing:has(span:not(:empty)) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  margin: 0 16px 8px;
+  padding: 6px 12px;
+  background: #f0ecdf;
+  border-radius: 16px 16px 16px 4px;
+  font-size: 0.85rem;
+}
+.chat-typing span:not(:empty) + i {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: radial-gradient(circle, currentColor 2px, transparent 2.5px);
+}
+.chat-typing i::before,
+.chat-typing i::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: chat-dot 1.2s ease-in-out infinite;
+}
+.chat-typing i::after {
+  animation-delay: 0.4s;
+}
+@keyframes chat-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.4;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-typing i::before,
+  .chat-typing i::after {
+    animation: none;
+  }
 }
 #chat-minimize,
 .chat-settings > summary {
@@ -349,9 +439,6 @@
   }
   .chat-panel .chat-panel-bar {
     padding-block: 2px;
-  }
-  .chat-connection.online {
-    display: none;
   }
   .chat-form {
     grid-template-columns: auto minmax(0, 1fr) auto;
