@@ -14,7 +14,7 @@ Cloudflare AI Gateway `mj-christmas` sert les appels natifs `void/ai`. Pour les 
 
 ## Rendez-vous privés
 
-Seuls les comptes vérifiés de Marie-Jade et de Yan peuvent consulter le calendrier et s’inviter. Le lien « Rendez-vous » dans l’en-tête et le bouton « Prendre rendez-vous » sur l’accueil ouvrent [la page du calendrier privé](https://camping.christmas/rendez-vous). Le lien direct demande une connexion avant d’afficher les disponibilités communes. Choisis une durée et une heure de début, réponds à la question « Protection? », ajoute un mot au besoin et envoie l’invitation. L’autre compte est toujours le destinataire.
+Seuls les comptes vérifiés de Marie-Jade et de Yan peuvent consulter le calendrier et s’inviter. Le lien « Rendez-vous » dans l’en-tête et le bouton « Prendre rendez-vous » sur l’accueil ouvrent [la page du calendrier privé](https://camping.christmas/rendez-vous). Le lien direct demande une connexion avant d’afficher les disponibilités communes. Choisis une durée et une heure de début, réponds à la question « Faut-il prévoir l’utilisation d’un condom? », ajoute un mot au besoin et envoie l’invitation. L’autre compte est toujours le destinataire.
 
 Le serveur associe chaque compte à un numéro canadien fixe. Le formulaire ne permet de choisir ni l’expéditeur ni le destinataire. Connaître un numéro ou recevoir un lien transféré ne donne aucun accès. Le lien exige la session du compte auquel il est destiné.
 

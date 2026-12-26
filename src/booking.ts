@@ -33,7 +33,7 @@ const slotLabel = (time: number) =>
 const policy = `<strong>Heure fixe ${schedule.cutoffHours} h avant, même sans réponse.</strong> Deux réponses pour confirmer.`;
 const protectionQuestion = `
   <fieldset class="bk-protection" aria-describedby="bk-context bk-privacy">
-    <legend>Protection?</legend>
+    <legend>Faut-il prévoir l’utilisation d’un condom?</legend>
     <p id="bk-context">Protection s’il y a eu pénétration sans condom avec un autre partenaire. L’amour oral est exclu.</p>
     <div>${["Oui", "Non"].map((label) => `<label><input type="radio" name="protection" value="${label}" required autocomplete="off">${label}</label>`).join("")}</div>
     <small id="bk-privacy">Réponses visibles seulement par Yan et Marie-Jade dans ce rendez-vous.</small>
@@ -159,9 +159,9 @@ export function setupBooking() {
       ${
         confirmed && info.protection.mine === null
           ? ""
-          : `<div class="bk-answers">${respond ? "" : "<strong>Protection</strong>"}
+          : `<div class="bk-answers">${respond ? "" : "<strong>Condom à prévoir</strong>"}
         ${respond && info.protection.mine === null ? "" : `<span>Toi · ${answerLabel(info.protection.mine)}</span>`}
-        <span>${respond ? "Protection · " : ""}<span data-other></span> · ${answerLabel(info.protection.theirs)}</span>
+        <span>${respond ? "Condom à prévoir · " : ""}<span data-other></span> · ${answerLabel(info.protection.theirs)}</span>
       </div>`
       }
       <p>${
