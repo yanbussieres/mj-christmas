@@ -138,6 +138,23 @@
   margin-top: 22px;
   padding-top: 16px;
 }
+#bk-selection:not(:empty) {
+  border-top: 1px solid #d7dcce;
+  margin-top: 24px;
+  padding-top: 24px;
+  scroll-margin-block: 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #bk-selection > .bk-columns {
+    animation: bk-reveal 180ms ease-out;
+  }
+  @keyframes bk-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+}
 .bk-details,
 .bk-review,
 .bk-summary,
@@ -153,7 +170,6 @@
 .bk-summary h3 {
   font-size: 29px;
 }
-.bk-details p,
 .bk-summary p {
   color: var(--muted);
 }

@@ -186,9 +186,48 @@ export function setupBooking() {
     });
   }
 
-  function calendarPage(data: Availability, durationMinutes?: number, preferred?: number) {
+  function calendarPage(data: Availability) {
+    const controls = appointment
+      ? back +
+        `<strong>Remplace le ${appointmentRange(appointment.startsAt, appointment.durationMinutes)}</strong>`
+      : "<strong>Invitation privée pour <span data-invitee></span></strong>";
+    page(
+      appointment ? "Proposer une autre heure" : "On se voit quand?",
+      `
+      <div class="bk-controls">${controls}
+      <label class="bk-duration">Durée
+        <select name="durationMinutes" required>
+          <option value="" disabled selected>Choisir…</option>
+          ${durations.map((minutes) => `<option value="${minutes}">${durationLabel(minutes)}</option>`).join("")}
+        </select>
+      </label></div>
+      <div class="bk-availability"><p>Choisis une durée pour voir les disponibilités.</p></div>
+      <p class="bk-policy">${policy}</p>`,
+    );
+    const duration = calendar.querySelector("select")!;
+    duration.onchange = () => {
+      const minutes = Number(duration.value);
+      if (!durations.includes(minutes)) return;
+      const day = calendar.querySelector<HTMLButtonElement>("[data-day][aria-pressed=true]");
+      showSlots(data, minutes, day ? Number(day.dataset.day) : undefined);
+    };
+    if (appointment) inside("[data-back]").onclick = () => manage(appointment!);
+    else {
+      const target = inside("[data-invitee]");
+      target.textContent = data.invitee.name;
+      if (data.invitee.photo) {
+        const image = new Image();
+        image.src = data.invitee.photo;
+        image.alt = "";
+        target.insertBefore(image, target.firstChild);
+      }
+    }
+  }
+
+  function showSlots(data: Availability, durationMinutes: number, preferred?: number) {
+    message.textContent = "";
     const slots = data.slots
-      .filter((slot) => durationMinutes !== undefined && slot.maxMinutes >= durationMinutes)
+      .filter((slot) => slot.maxMinutes >= durationMinutes)
       .map((slot) => slot.startsAt);
     const selected = preferred ? (slots.find((t) => t >= preferred) ?? slots.at(-1)) : slots[0];
     const months = [...new Set(slots.map(monthLabel))];
@@ -204,23 +243,8 @@ export function setupBooking() {
       if (!days.has(key)) days.set(key, []);
       days.get(key)!.push(slot);
     }
-    const controls = appointment
-      ? back +
-        `<strong>Remplace le ${appointmentRange(appointment.startsAt, appointment.durationMinutes)}</strong>`
-      : "<strong>Invitation privée pour <span data-invitee></span></strong>";
-    page(
-      appointment ? "Proposer une autre heure" : "On se voit quand?",
-      `
-      <div class="bk-controls">${controls}
-      <label class="bk-duration">Durée
-        <select name="durationMinutes" required>
-          <option value="" disabled ${durationMinutes === undefined ? "selected" : ""}>Choisir…</option>
-          ${durations.map((minutes) => `<option value="${minutes}" ${minutes === durationMinutes ? "selected" : ""}>${durationLabel(minutes)}</option>`).join("")}
-        </select>
-      </label></div>
-      ${
-        selected
-          ? `<div class="bk-columns">
+    inside<HTMLDivElement>(".bk-availability").innerHTML = selected
+      ? `<div class="bk-columns">
         <section>
         <div class="bk-month"><button aria-label="Mois précédent" data-step="-1" ${index === 0 ? "disabled" : ""}>‹</button>
         <h3>${month}</h3><button aria-label="Mois suivant" data-step="1" ${index === months.length - 1 ? "disabled" : ""}>›</button></div>
@@ -236,84 +260,71 @@ export function setupBooking() {
         <section class="bk-hours"><h3>${dayLabel(selected)}</h3><div>
         ${days
           .get(day.getDate())!
-          .map((slot) => `<button data-time="${slot}">${slotLabel(slot)}</button>`)
+          .map(
+            (slot) =>
+              `<button data-time="${slot}" aria-pressed="false" aria-controls="bk-selection">${slotLabel(slot)}</button>`,
+          )
           .join("")}
         </div></section>
-        </div>`
-          : durationMinutes === undefined
-            ? "<p>Choisis une durée pour voir les disponibilités.</p>"
-            : "<p>Aucune plage disponible pour cette durée. Essaie une durée plus courte.</p>"
-      }
-        <p class="bk-policy">${policy}</p>`,
-    );
-    const duration = calendar.querySelector("select")!;
-    duration.onchange = () => {
-      const minutes = Number(duration.value);
-      if (!durations.includes(minutes)) return;
-      calendarPage(data, minutes, selected);
-      inside("[name=durationMinutes]").focus({ preventScroll: true });
-    };
-    if (appointment) inside("[data-back]").onclick = () => manage(appointment!);
-    else {
-      const target = inside("[data-invitee]");
-      target.textContent = data.invitee.name;
-      if (data.invitee.photo) {
-        const image = new Image();
-        image.src = data.invitee.photo;
-        image.alt = "";
-        target.insertBefore(image, target.firstChild);
-      }
-    }
-    if (durationMinutes === undefined) return;
+        </div>
+        <div id="bk-selection"></div>`
+      : "<p>Aucune plage disponible pour cette durée. Essaie une durée plus courte.</p>";
     calendar.querySelectorAll<HTMLButtonElement>("[data-step]").forEach(
       (button) =>
         (button.onclick = () => {
-          calendarPage(
+          showSlots(
             data,
             durationMinutes,
             slots.find((slot) => monthLabel(slot) === months[index + Number(button.dataset.step)]),
           );
+          inside(".bk-grid [aria-pressed=true]").focus({ preventScroll: true });
         }),
     );
     calendar.querySelectorAll<HTMLButtonElement>("[data-day]").forEach(
       (button) =>
         (button.onclick = () => {
-          calendarPage(data, durationMinutes, Number(button.dataset.day));
+          showSlots(data, durationMinutes, Number(button.dataset.day));
           inside(".bk-grid [aria-pressed=true]").focus();
           inside(".bk-hours").scrollIntoView({ block: "nearest" });
         }),
     );
-    calendar
-      .querySelectorAll<HTMLButtonElement>("[data-time]")
-      .forEach(
-        (button) =>
-          (button.onclick = () => details(data, Number(button.dataset.time), durationMinutes)),
-      );
+    calendar.querySelectorAll<HTMLButtonElement>("[data-time]").forEach((button) => {
+      button.onclick = () => {
+        const previous = calendar.querySelector("[data-time][aria-pressed=true]");
+        previous?.setAttribute("aria-pressed", "false");
+        message.textContent = "";
+        const selection = inside<HTMLDivElement>("#bk-selection");
+        if (previous === button) {
+          selection.replaceChildren();
+          return;
+        }
+        button.setAttribute("aria-pressed", "true");
+        details(selection, data, Number(button.dataset.time), durationMinutes);
+      };
+    });
   }
 
-  function details(data: Availability, startsAt: number, durationMinutes: number) {
+  function details(
+    selection: HTMLDivElement,
+    data: Availability,
+    startsAt: number,
+    durationMinutes: number,
+  ) {
     const displayName = data.invitee.name;
     const available = reminderTime(startsAt, data.now) !== null;
-    const summary = `<div class="bk-details">${back}<h3></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong>
-      <p>${policy}</p></div>`;
+    const summary = `<div class="bk-details"><h3 tabindex="-1"></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong></div>`;
     if (appointment) {
-      page(
-        "Ta nouvelle proposition",
-        `<div class="bk-columns">${summary}<div class="bk-review">
+      selection.innerHTML = `<div class="bk-columns">${summary}<div class="bk-review">
         <p>Le rendez-vous du ${appointmentRange(appointment.startsAt, appointment.durationMinutes)} sera annulé. L’autre personne recevra la nouvelle proposition.</p>
-        <button class="bk-primary" data-propose>Annuler et proposer cette heure</button></div></div>`,
-      );
+        <button class="bk-primary" data-propose>Annuler et proposer cette heure</button></div></div>`;
       inside("[data-propose]").onclick = () => change({ next: startsAt, durationMinutes });
     } else {
-      page(
-        "Les détails du rendez-vous",
-        `<div class="bk-columns">${summary}
+      selection.innerHTML = `<div class="bk-columns">${summary}
         <form><label>Un petit mot (facultatif)<textarea name="note" maxlength="500" rows="3"></textarea></label>
         <label class="bk-check" ${available ? "" : "hidden"}><input name="reminder" type="checkbox"> Activer le rappel ${schedule.reminderHours} h avant</label>
         ${available ? "" : "<small>Il reste moins de " + schedule.reminderHours + " h. Le rappel ne sera pas envoyé.</small>"}
         <button class="bk-primary">Envoyer l’invitation</button>
-        <small>Pour décliner, il faudra proposer une autre heure.</small></form></div>`,
-      );
+        <small>Pour décliner, il faudra proposer une autre heure.</small></form></div>`;
       const form = inside<HTMLFormElement>("form");
       const note = inside<HTMLTextAreaElement>("[name=note]");
       const reminder = inside<HTMLInputElement>("[name=reminder]");
@@ -346,8 +357,10 @@ export function setupBooking() {
         });
       };
     }
-    inside("h3").textContent = "Avec " + (appointment?.withName ?? displayName);
-    inside("[data-back]").onclick = () => calendarPage(data, durationMinutes, startsAt);
+    const heading = inside<HTMLHeadingElement>(".bk-details h3");
+    heading.textContent = "Avec " + (appointment?.withName ?? displayName);
+    heading.focus({ preventScroll: true });
+    selection.scrollIntoView({ block: "nearest" });
   }
 
   function open(link = "") {
