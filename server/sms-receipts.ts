@@ -26,7 +26,7 @@ export function maskedJSON(payload: unknown) {
 }
 
 export async function saveReceipt(to: string, title: string, response?: Response) {
-  // A logging failure must never cause a second send or change the email fallback.
+  // A logging failure must never cause a second send.
   try {
     const payload = response ? await response.json().catch(() => null) : null;
     await db.insert(smsReceipts).values({

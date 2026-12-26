@@ -50,7 +50,6 @@ const when = new Intl.DateTimeFormat("fr-CA", {
   dateStyle: "full",
   timeStyle: "short",
 });
-export const appointmentDate = (time: number) => when.format(time);
 
 export const endsAt = (start: number, minutes: number) => start + minutes * 60000;
 export const durationLabel = (minutes: number) =>

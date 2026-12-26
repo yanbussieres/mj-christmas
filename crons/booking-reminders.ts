@@ -3,8 +3,7 @@ import { and, db, eq, gt, lt, lte, sql } from "void/db";
 import { receiptLifetime } from "../server/sms-receipts";
 import { bookings, smsReceipts } from "../db/schema";
 import { configuredPair } from "../server/booking-profiles";
-import { sendBookingSms } from "../server/booking-sms";
-import { notifyBooking, type Role } from "../server/booking-mail";
+import { sendBookingSms, type Role } from "../server/booking-sms";
 import { schedule } from "../shared/booking";
 
 export const cron = "*/5 * * * *";
@@ -28,8 +27,8 @@ async function sendFinalNotices(role: Role, now: number, horizon: number) {
     )
     .returning();
   for (const booking of claimed) {
-    const { notified } = await notifyBooking(booking, role, "final");
-    if (notified)
+    const result = await sendBookingSms(booking, role, "final");
+    if (result !== "failed")
       await db
         .update(bookings)
         .set({ [field]: null })
@@ -55,8 +54,8 @@ export async function runReminders(now: number) {
     .returning();
   for (const booking of due) {
     const role = booking.awaiting === "host" ? "host" : "guest";
-    const { notified } = await notifyBooking(booking, role, "reminder");
-    if (notified) {
+    const result = await sendBookingSms(booking, role, "reminder");
+    if (result !== "failed") {
       await sendBookingSms(booking, role === "host" ? "guest" : "host", "reminder");
     } else {
       await db

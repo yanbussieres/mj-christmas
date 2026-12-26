@@ -52,7 +52,8 @@ export async function setupCalendarProfile(container: HTMLElement) {
     <button type="button" class="auth-secondary" data-clear>Retirer la photo</button>
     <p class="auth-help">Seuls Marie-Jade et Yan ont accès au calendrier. Ton numéro est associé à ton compte.</p>
     <label>Mon numéro autorisé<input type="tel" readonly></label>
-    <label class="calendar-consent"><input type="checkbox">Je veux recevoir les avis de rendez-vous par texto en priorité, comme hôte ou comme personne invitée.</label>
+    <label class="calendar-consent"><input type="checkbox">Je veux recevoir les avis de rendez-vous par texto, comme hôte ou comme personne invitée.</label>
+    <p class="auth-help">Si tu désactives les textos, tu ne pourras plus recevoir de nouvelles invitations.</p>
     <p class="auth-help">Fréquence variable. Des frais peuvent s’appliquer. Réponds STOP pour arrêter.</p>
     <button class="auth-primary">Enregistrer mon profil</button>
     <button type="button" class="auth-secondary" data-test>M’envoyer un texto d’essai</button>

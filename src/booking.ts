@@ -58,7 +58,6 @@ const bookingQuestions = `
   </fieldset>`;
 const answerLabel = (answer: boolean | null) =>
   answer === null ? "En attente" : answer ? "Oui" : "Non";
-const warning = "Un courriel n’a pas pu être envoyé. Communique avec l’autre personne.";
 function combinedAnswer(mine: boolean | null, theirs: boolean | null) {
   if (mine || theirs) return "Oui";
   return mine === false && theirs === false ? "Non" : "";
@@ -309,8 +308,7 @@ export function setupBooking() {
     }
     fillSummary();
     appointmentNavigation(info);
-    if (info.notified === false) message.textContent = warning;
-    else if (info.smsOk === false) message.textContent = smsWarning;
+    if (info.smsOk === false) message.textContent = smsWarning;
   }
 
   function change(proposal?: { next: number; durationMinutes: number }) {
@@ -498,7 +496,7 @@ export function setupBooking() {
         const answers = readAnswers();
         if (!answers) return;
         void run(async (signal) => {
-          const result = await request<{ notified: boolean; smsOk: boolean }>(signal, {
+          const result = await request<{ smsOk: boolean }>(signal, {
             action: "book",
             startsAt,
             durationMinutes,
@@ -513,8 +511,7 @@ export function setupBooking() {
           );
           inside("h3").textContent = "Avec " + displayName;
 
-          if (!result.notified) message.textContent = warning;
-          else if (!result.smsOk) message.textContent = smsWarning;
+          if (!result.smsOk) message.textContent = smsWarning;
         });
       };
     }

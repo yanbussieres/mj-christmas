@@ -16,7 +16,7 @@ Cloudflare AI Gateway `mj-christmas` sert les appels natifs `void/ai`. Pour les 
 
 Seuls les comptes vérifiés de Marie-Jade et de Yan peuvent consulter le calendrier et s’inviter. Le lien « Rendez-vous » dans l’en-tête et le bouton « Prendre rendez-vous » sur l’accueil ouvrent [la page du calendrier privé](https://camping.christmas/rendez-vous). Après connexion, la page affiche le rendez-vous en cours ou la prochaine proposition avec la date, la durée, le mot et les réponses privées. Un sélecteur permet de passer aux autres rendez-vous. Dès le début, la consultation reste possible en lecture seule jusqu’à la fin. Sans rendez-vous, le calendrier s’ouvre directement. Choisis une date, puis une durée et une heure de début, coche les deux engagements, réponds à la question « Faut-il prévoir l’utilisation d’un condom? », ajoute un mot au besoin et envoie l’invitation. L’autre compte est toujours le destinataire.
 
-Le serveur associe chaque compte à un numéro canadien fixe. Le formulaire ne permet de choisir ni l’expéditeur ni le destinataire. Connaître un numéro ou recevoir un lien transféré ne donne aucun accès. Le lien exige la session du compte auquel il est destiné.
+Le serveur associe chaque compte à un numéro canadien fixe. Le formulaire ne permet de choisir ni l’expéditeur ni le destinataire. Connaître un numéro ou recevoir un lien transféré ne donne aucun accès. Les anciens liens privés exigent toujours la session du compte auquel ils sont destinés.
 
 ### États du rendez-vous
 
@@ -37,12 +37,12 @@ stateDiagram-v2
 
 - Les départs sont proposés à chaque heure pile, 24 h sur 24, tous les jours, sur 60 jours, heure du Québec. Les durées vont de 4 à 72 h par blocs de 4 h. Les heures sont comptées en temps écoulé, même au changement d’heure.
 - Une réservation occupe toute sa durée pour les deux comptes. Deux rendez-vous peuvent se suivre sans pause. La nouvelle proposition peut modifier la durée et doit déplacer le début. Les anciennes réservations gardent leurs 30 minutes jusqu’à un déplacement.
-- Chaque personne reçoit son propre lien privé par courriel. Seule la personne qui reçoit une proposition peut l’accepter. Décliner exige une nouvelle plage libre. La réservation change en une seule écriture D1. Si la nouvelle plage est prise, la précédente reste réservée.
+- Chaque personne retrouve ses invitations dans son calendrier après connexion. Seule la personne qui reçoit une proposition peut l’accepter. Décliner exige une nouvelle plage libre. La réservation change en une seule écriture D1. Si la nouvelle plage est prise, la précédente reste réservée.
 - Le rappel facultatif part 12 h avant, uniquement si cette échéance est encore à venir. Une nouvelle proposition déplace le rappel.
 - La personne qui reçoit la proposition coche les deux engagements et répond à la question du condom. Les deux réponses apparaissent alors côte à côte avec le détail du rendez-vous. « Oui » confirme définitivement la plage. « Non » ouvre le calendrier pour proposer une autre heure. Les choix restent dans le formulaire de cette invitation pendant la recherche. Une autre invitation ou une nouvelle réservation commence avec un formulaire vierge. Les réponses sont possibles jusqu’au début du rendez-vous. Les nouvelles plages doivent commencer dans plus de quatre heures.
 - Au retour sur l’onglet du calendrier, la page se recharge si le fichier JavaScript de production a changé. Une ancienne page ou un récapitulatif dont la durée ou la réponse ne correspond plus à la proposition ne peut pas confirmer le rendez-vous.
 - Avant de proposer ou de confirmer une plage, chacun s’engage à ne pas poser de questions sur la vie personnelle de l’autre et à ne pas dévoiler de détails sur la sienne. Les deux cases sont obligatoires. Le serveur vérifie les engagements sans les conserver.
-- La question du condom est distincte. Les deux réponses permettent de confirmer. Chacun répond avant d’envoyer sa proposition ou de confirmer. Une nouvelle heure exige deux nouvelles réponses. Seuls les deux comptes vérifiés voient les réponses dans leur calendrier ou via leur lien privé. Aucun avis par courriel ou texto ne les contient.
+- La question du condom est distincte. Les deux réponses permettent de confirmer. Chacun répond avant d’envoyer sa proposition ou de confirmer. Une nouvelle heure exige deux nouvelles réponses. Seuls les deux comptes vérifiés voient les réponses dans leur calendrier ou via leur lien privé. Les textos ne les contiennent jamais.
 - Dès la confirmation, les deux calendriers sont bloqués pour la durée convenue et personne ne peut déplacer le rendez-vous. Les rendez-vous déjà confirmés restent définitifs. L’avis final est envoyé dans les quatre heures précédant le début.
 - La tâche `crons/booking-reminders.ts` vérifie les avis toutes les cinq minutes. En cas d’échec de la confirmation finale, elle reprend l’envoi seulement pour le destinataire concerné. Elle supprime les réservations 24 h après la fin.
 
@@ -50,7 +50,7 @@ stateDiagram-v2
 
 Dans **Mon compte → Mon profil de rendez-vous**, Marie-Jade et Yan choisissent le nom et la photo visibles par l’autre personne. Seuls les quatre derniers chiffres de son propre numéro sont affichés. Les textos sont activés par défaut pour les deux rôles et peuvent être désactivés dans le profil. En production, lorsque Telnyx est configuré, « M’envoyer un texto d’essai » envoie un vrai texto au numéro du compte sans créer de rendez-vous.
 
-Les avis sont en français. Le texto est prioritaire avec consentement. Le courriel prend le relais si le texto est indisponible ou si Telnyx refuse l’envoi. Le premier courriel accompagne toujours l’invitation pour transmettre le lien privé. La confirmation finale ne contient aucun lien de modification. Telnyx traite les réponses STOP.
+Les invitations, changements d’heure, confirmations et rappels sont envoyés uniquement par texto, en français. Aucun courriel ne part, même en cas d’échec. Si la personne invitée a désactivé les textos ou si l’envoi de son invitation échoue, la plage est libérée. Un échec ultérieur ne modifie pas le rendez-vous. Telnyx traite les réponses STOP.
 
 ### Journal des textos
 
@@ -62,11 +62,11 @@ Le compte vérifié de Yan ouvre [le journal des textos](https://camping.christm
 
 ### Mise en service
 
-- Appliquer les migrations D1 avant de publier. Configurer les secrets `OWNER_EMAIL` et `OWNER_SMS_NUMBER` pour Yan, `MJ_EMAIL` et `MJ_SMS_NUMBER` pour Marie-Jade. Les deux numéros canadiens et les deux courriels doivent être distincts. Une configuration incomplète bloque le calendrier et les avis. Autoriser l’expéditeur de courriels à joindre les deux comptes. Les liens privés pointent vers `https://camping.christmas`.
-- Fournir `TELNYX_API_KEY` comme secret du Worker. Le numéro dédié par défaut de `TELNYX_FROM_NUMBER` utilise le profil canadien `mj-christmas`. Sans clé, les avis passent par courriel.
+- Appliquer les migrations D1 avant de publier. Configurer les secrets `OWNER_EMAIL` et `OWNER_SMS_NUMBER` pour Yan, `MJ_EMAIL` et `MJ_SMS_NUMBER` pour Marie-Jade. Les deux numéros canadiens et les deux courriels doivent être distincts. Une configuration incomplète bloque le calendrier et les avis. Les textos qui demandent une réponse renvoient à `https://camping.christmas/rendez-vous`.
+- Fournir `TELNYX_API_KEY` comme secret du Worker. Le numéro dédié par défaut de `TELNYX_FROM_NUMBER` utilise le profil canadien `mj-christmas`. Sans clé, aucune nouvelle invitation ne peut être envoyée en production.
 - Avec `vp run dev`, les textos sont interceptés même si une clé Telnyx est configurée. Définir les deux courriels et deux numéros canadiens distincts dans `.env` (par exemple `+15815550123` et `+15145550111`). Dans **Mon compte → Mon profil de rendez-vous**, activer les textos, enregistrer et choisir **Simuler un texto d’essai**.
 - Ouvrir `/__dev/sms` sur le serveur local pour voir les avis des deux comptes et leur texte exact. La boîte affiche les quatre derniers chiffres des numéros et conserve en mémoire les 100 derniers textos jusqu’au redémarrage. **Tout effacer** vide la boîte sans toucher aux rendez-vous.
-- `vp test tests/bookings.test.ts` utilise SQLite en mémoire, des courriels fictifs et des appels Telnyx simulés. En développement, Void affiche la commande locale pour déclencher le rappel avec `scheduledTime` en millisecondes.
+- `vp test tests/bookings.test.ts` utilise SQLite en mémoire et des appels Telnyx simulés. Les tests vérifient qu’aucun courriel de rendez-vous ne part. En développement, Void affiche la commande locale pour déclencher le rappel avec `scheduledTime` en millisecondes.
 
 ## Développement
 

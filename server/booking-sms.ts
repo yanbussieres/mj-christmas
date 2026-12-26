@@ -1,8 +1,11 @@
 import { canadianNumber, hostPhone, other, savedPhone } from "./booking-profiles";
 import { saveReceipt } from "./sms-receipts";
 import { env } from "void/env";
-import type { Booking, BookingEvent, Role } from "./booking-mail";
+import type { bookings } from "../db/schema";
 import { bookingPath, schedule, durationLabel, endsAt } from "../shared/booking";
+
+export type Booking = typeof bookings.$inferSelect;
+export type Role = "guest" | "host";
 
 export function smsEnabled() {
   if (import.meta.env.DEV) return true;
@@ -25,8 +28,8 @@ const date = new Intl.DateTimeFormat("fr-CA", {
 });
 
 // Management credentials and guest-provided text stay out of SMS.
-export async function sendBookingSms(booking: Booking, role: Role, event: BookingEvent) {
-  if (!smsEnabled()) return "skipped";
+export async function sendBookingSms(booking: Booking, role: Role, event: keyof typeof labels) {
+  if (!smsEnabled()) return "failed";
   const number = await savedPhone(role === "host" ? booking.host : other(booking.host));
   if (!number) return "skipped";
   const action =

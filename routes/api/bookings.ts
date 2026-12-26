@@ -5,7 +5,7 @@ import { z } from "zod";
 import { bookings } from "../../db/schema";
 
 import { ownCalendar, profileFor, other } from "../../server/booking-profiles";
-import { notifyBooking, type Booking } from "../../server/booking-mail";
+import { sendBookingSms, type Booking } from "../../server/booking-sms";
 import {
   bookingSlots,
   endsAt,
@@ -165,25 +165,24 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
       .onConflictDoNothing()
       .returning();
     if (!row) return c.json({ error: conflict }, 409);
-    const guestNotice = await notifyBooking(row, "guest", "book");
-    if (!guestNotice.notified) {
+    const guestNotice = await sendBookingSms(row, "guest", "book");
+    if (guestNotice !== "sent") {
       await db.delete(bookings).where(eq(bookings.token, row.token));
       return c.json(
         {
-          error:
-            "Impossible d’envoyer l’invitation. La plage a été libérée. Réessaie dans un instant.",
+          error: "Impossible d’envoyer l’invitation par texto. La plage a été libérée.",
         },
         502,
       );
     }
-    const hostNotice = await notifyBooking(row, "host", "book");
+    const hostNotice = await sendBookingSms(row, "host", "book");
     return c.json(
       {
         host,
         startsAt,
         durationMinutes,
-        notified: hostNotice.notified,
-        smsOk: guestNotice.smsOk && hostNotice.smsOk,
+        notified: hostNotice === "sent",
+        smsOk: hostNotice !== "failed",
       },
       201,
     );
@@ -261,16 +260,15 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
   // Within four hours the scheduled final notice handles delivery.
   if (data.action === "confirm" && result.status === "confirmed" && now >= cutoff(row.startsAt))
     return c.json(result);
-  const old = data.action === "reschedule" ? row.startsAt : undefined;
   const event =
     data.action === "confirm" && result.status !== "confirmed" ? "reminder" : data.action;
   const notices = await Promise.all([
-    notifyBooking(updated, "guest", event, old),
-    notifyBooking(updated, "host", event, old),
+    sendBookingSms(updated, "guest", event),
+    sendBookingSms(updated, "host", event),
   ]);
   return c.json({
     ...result,
-    notified: notices.every((n) => n.notified),
-    smsOk: notices.every((n) => n.smsOk),
+    notified: notices.every((notice) => notice === "sent"),
+    smsOk: !notices.includes("failed"),
   });
 });
