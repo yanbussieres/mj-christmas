@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="fr-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boîte de textos · Camping à MJ</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f7f5eb;
+        color: #153d31;
+        font:
+          18px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(740px, 90%);
+        margin: clamp(24px, 5vh, 50px) auto;
+      }
+      header,
+      nav,
+      article header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      main > header {
+        font-weight: 750;
+        letter-spacing: 0.1em;
+        font-size: 0.78rem;
+      }
+      main > header span {
+        color: #276247;
+        background: #deecdb;
+        border-radius: 20px;
+        padding: 5px 12px;
+        letter-spacing: 0;
+      }
+      h1 {
+        font:
+          bold clamp(2.2rem, 8vw, 3.8rem)/1.15 Georgia,
+          serif;
+        letter-spacing: -0.04em;
+        margin: 18px 0 4px;
+      }
+      p {
+        margin: 0;
+      }
+      nav {
+        margin: 18px 0 12px;
+        border-bottom: 1px solid #cdd6ca;
+        padding-bottom: 12px;
+      }
+      button {
+        cursor: pointer;
+        font: inherit;
+        font-weight: 650;
+        color: #943225;
+        border: none;
+        background: transparent;
+        padding: 8px;
+      }
+      button:hover {
+        text-decoration: underline;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      article {
+        margin: 14px 0;
+        padding: 22px;
+        border-radius: 16px;
+        background: white;
+        border: 1px solid #e3e4db;
+      }
+      article p {
+        margin-top: 12px;
+        color: #273d35;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
+      article header {
+        font-size: 1rem;
+      }
+      .recipient {
+        font-weight: 750;
+        font-size: 1.12rem;
+      }
+      .number {
+        color: #52665c;
+        margin-left: 0.45em;
+      }
+      h2 {
+        font-size: 1.28rem;
+        line-height: 1.25;
+        margin: 16px 0 6px;
+        color: #163b31;
+      }
+      .date {
+        font-weight: 650;
+        margin: 0;
+      }
+      .hours {
+        margin: 0;
+      }
+      details {
+        margin-top: 14px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.92rem;
+        color: #32614f;
+      }
+      details p {
+        padding: 14px;
+        background: #f3f6f1;
+        border-radius: 8px;
+      }
+      @media (max-width: 520px) {
+        article {
+          padding: 16px;
+        }
+        article header {
+          gap: 2px 12px;
+        }
+        .number {
+          font-size: 0.9rem;
+        }
+      }
+      time,
+      footer {
+        color: #52665c;
+        font-size: 0.88rem;
+      }
+      footer {
+        margin-top: 24px;
+      }
+      #empty {
+        text-align: center;
+        padding: 40px 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>LE CAMPING À MJ <span>● Simulation locale</span></header>
+      <h1>Boîte de textos</h1>
+      <p>Les textos restent ici. Aucun envoi à Telnyx.</p>
+      <nav><strong role="status">Chargement…</strong><button disabled>Tout effacer</button></nav>
+      <p id="empty" hidden>
+        Pour commencer, ouvre Mon compte → Mon profil de rendez-vous → Simuler un texto d’essai.
+      </p>
+      <section aria-label="Textos reçus"></section>
+      <footer>Les 100 derniers textos sont conservés jusqu’au redémarrage du serveur.</footer>
+    </main>
+    <script type="module">
+      const list = document.querySelector("section");
+      const status = document.querySelector("strong");
+      const clear = document.querySelector("button");
+      const empty = document.querySelector("#empty");
+      const clock = (options) =>
+        new Intl.DateTimeFormat("fr-CA", { timeZone: "America/Toronto", ...options });
+      const date = clock({ dateStyle: "full" });
+      const time = clock({ hour: "numeric", minute: "2-digit" });
+      const received = clock({
+        day: "numeric",
+        month: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      function element(tag, text, style) {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        if (style) node.className = style;
+        return node;
+      }
+      function message({ recipient, lastFour, time: sent, text, appointment }) {
+        const card = document.createElement("article");
+        const row = document.createElement("header");
+        const to = document.createElement("div");
+        to.append(
+          element("span", "À " + recipient, "recipient"),
+          element("span", "••• ••• " + lastFour, "number"),
+        );
+        const timestamp = element("time", received.format(sent));
+        timestamp.dateTime = new Date(sent).toISOString();
+        row.append(to, timestamp);
+        card.append(row);
+        if (appointment) {
+          const { title, startsAt, durationMinutes, action } = appointment;
+          const end = startsAt + durationMinutes * 60000;
+          const days = date.formatRange(startsAt, end);
+          const hours =
+            durationMinutes % 60 ? durationMinutes + " min" : durationMinutes / 60 + " h";
+          card.append(
+            element("h2", title),
+            element("p", days[0].toUpperCase() + days.slice(1), "date"),
+            element(
+              "p",
+              time.format(startsAt) + " à " + time.format(end) + " · " + hours + " · Québec",
+              "hours",
+            ),
+            element("p", action),
+          );
+        } else {
+          card.append(
+            element("h2", "Texto d’essai"),
+            element("p", "Aucun rendez-vous n’a été créé."),
+          );
+        }
+        const original = document.createElement("details");
+        original.append(element("summary", "Voir le texto exact"), element("p", text));
+        card.append(original);
+        return card;
+      }
+      let previous, timer, polling;
+      async function refresh(remove = false) {
+        clearTimeout(timer);
+        polling?.abort();
+        const request = new AbortController();
+        polling = request;
+        try {
+          if (remove) {
+            clear.disabled = true;
+            const response = await fetch(location.pathname, {
+              method: "DELETE",
+              headers: { "X-SMS-Inbox": "clear" },
+            });
+            if (!response.ok) throw new Error();
+          }
+          const response = await fetch(location.pathname, {
+            headers: { "X-SMS-Inbox": "list" },
+            signal: request.signal,
+          });
+          if (!response.ok) throw new Error();
+          const data = await response.text();
+          if (data !== previous) {
+            const items = JSON.parse(data);
+            list.replaceChildren(...items.map(message));
+            empty.hidden = items.length > 0;
+            status.textContent = items.length + (items.length > 1 ? " textos" : " texto");
+            previous = data;
+          }
+          clear.disabled = !empty.hidden;
+        } catch {
+          if (request.signal.aborted) return;
+          previous = undefined;
+          status.textContent = "Connexion interrompue. Nouvel essai en cours…";
+        }
+        timer = setTimeout(refresh, 2000);
+      }
+      clear.onclick = () => refresh(true);
+      refresh();
+    </script>
+  </body>
+</html>

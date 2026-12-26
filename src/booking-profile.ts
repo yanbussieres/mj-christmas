@@ -64,6 +64,15 @@ export async function setupCalendarProfile(container: HTMLElement) {
   const file = form.querySelector<HTMLInputElement>("[type=file]")!;
   const clear = form.querySelector<HTMLButtonElement>("[data-clear]")!;
   const test = form.querySelector<HTMLButtonElement>("[data-test]")!;
+  if (import.meta.env.DEV) {
+    test.textContent = "Simuler un texto d’essai";
+    const link = document.createElement("a");
+    link.href = "/__dev/sms";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "Ouvrir la boîte de textos locale ↗";
+    test.insertAdjacentElement("afterend", link);
+  }
   const feedback = form.querySelector<HTMLElement>("[role=status]")!;
   const avatar = container.querySelector<HTMLElement>(".auth-avatar")!;
   const label = container.querySelector<HTMLElement>(".auth-name")!;

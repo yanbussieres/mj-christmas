@@ -50,7 +50,7 @@ stateDiagram-v2
 
 ### Profils et avis
 
-Dans **Mon compte → Mon profil de rendez-vous**, Marie-Jade et Yan choisissent le nom et la photo visibles par l’autre personne. Seuls les quatre derniers chiffres de son propre numéro sont affichés. Les textos sont activés par défaut pour les deux rôles et peuvent être désactivés dans le profil. Lorsque Telnyx est configuré, « M’envoyer un texto d’essai » envoie un vrai texto au numéro du compte sans créer de rendez-vous.
+Dans **Mon compte → Mon profil de rendez-vous**, Marie-Jade et Yan choisissent le nom et la photo visibles par l’autre personne. Seuls les quatre derniers chiffres de son propre numéro sont affichés. Les textos sont activés par défaut pour les deux rôles et peuvent être désactivés dans le profil. En production, lorsque Telnyx est configuré, « M’envoyer un texto d’essai » envoie un vrai texto au numéro du compte sans créer de rendez-vous.
 
 Les avis sont en français. Le texto est prioritaire avec consentement. Le courriel prend le relais si le texto est indisponible ou si Telnyx refuse l’envoi. Le premier courriel accompagne toujours l’invitation pour transmettre le lien privé. La confirmation finale ne contient aucun lien de modification. Telnyx traite les réponses STOP.
 
@@ -58,7 +58,9 @@ Les avis sont en français. Le texto est prioritaire avec consentement. Le courr
 
 - Appliquer les migrations D1 avant de publier. Configurer les secrets `OWNER_EMAIL` et `OWNER_SMS_NUMBER` pour Yan, `MJ_EMAIL` et `MJ_SMS_NUMBER` pour Marie-Jade. Les deux numéros canadiens et les deux courriels doivent être distincts. Une configuration incomplète bloque le calendrier et les avis. Autoriser l’expéditeur de courriels à joindre les deux comptes. Les liens privés pointent vers `https://camping.christmas`.
 - Fournir `TELNYX_API_KEY` comme secret du Worker. Le numéro dédié par défaut de `TELNYX_FROM_NUMBER` utilise le profil canadien `mj-christmas`. Sans clé, les avis passent par courriel.
-- Pour tester sans envoi réel, garder la clé Telnyx hors de l’environnement local. `vp test tests/bookings.test.ts` utilise SQLite en mémoire, des courriels fictifs et des appels Telnyx simulés. En développement, Void affiche la commande locale pour déclencher le rappel avec `scheduledTime` en millisecondes.
+- Avec `vp run dev`, les textos sont interceptés même si une clé Telnyx est configurée. Définir les deux courriels et deux numéros canadiens distincts dans `.env` (par exemple `+15815550123` et `+15145550111`). Dans **Mon compte → Mon profil de rendez-vous**, activer les textos, enregistrer et choisir **Simuler un texto d’essai**.
+- Ouvrir `/__dev/sms` sur le serveur local pour voir les avis des deux comptes et leur texte exact. La boîte affiche les quatre derniers chiffres des numéros et conserve en mémoire les 100 derniers textos jusqu’au redémarrage. **Tout effacer** vide la boîte sans toucher aux rendez-vous.
+- `vp test tests/bookings.test.ts` utilise SQLite en mémoire, des courriels fictifs et des appels Telnyx simulés. En développement, Void affiche la commande locale pour déclencher le rappel avec `scheduledTime` en millisecondes.
 
 ## Développement
 

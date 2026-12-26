@@ -1,8 +1,9 @@
 import { defineConfig } from "vite-plus";
 import { voidPlugin } from "void";
+import { smsInbox } from "./dev/sms-inbox";
 
 export default defineConfig({
-  plugins: [voidPlugin()],
+  plugins: [smsInbox, voidPlugin()],
   environments: {
     client: {
       build: {

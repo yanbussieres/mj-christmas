@@ -1,9 +1,10 @@
-import { canadianNumber, other, savedPhone } from "./booking-profiles";
+import { canadianNumber, hostPhone, other, savedPhone } from "./booking-profiles";
 import { env } from "void/env";
 import type { Booking, BookingEvent, Role } from "./booking-mail";
 import { schedule, durationLabel, endsAt } from "../shared/booking";
 
 export function smsEnabled() {
+  if (import.meta.env.DEV) return true;
   return Boolean(
     env.TELNYX_API_KEY && env.TELNYX_FROM_NUMBER && canadianNumber(env.TELNYX_FROM_NUMBER),
   );
@@ -36,7 +37,12 @@ export async function sendBookingSms(booking: Booking, role: Role, event: Bookin
           ? "À bientôt!"
           : "En attente de réponse.";
   const text = `Camping à MJ · ${labels[event]} le ${date.formatRange(booking.startsAt, endsAt(booking.startsAt, booking.durationMinutes))} · ${durationLabel(booking.durationMinutes)} (Québec). ${action} STOP pour arrêter.`;
-  return submitSms(number, text);
+  return submitSms(number, text, {
+    title: labels[event],
+    action,
+    startsAt: booking.startsAt,
+    durationMinutes: booking.durationMinutes,
+  });
 }
 
 export async function sendTestSms(phone: string) {
@@ -49,9 +55,34 @@ export async function sendTestSms(phone: string) {
   );
 }
 
-async function submitSms(number: string, text: string) {
+async function submitSms(
+  number: string,
+  text: string,
+  appointment?: { title: string; action: string; startsAt: number; durationMinutes: number },
+) {
   const to = canadianNumber(number);
   if (!to || to === env.TELNYX_FROM_NUMBER) return "failed";
+  // The assets binding loops back to Vite, including for scheduled reminders.
+  // A capture failure must never fall through to Telnyx.
+  if (import.meta.env.DEV) {
+    try {
+      const assets = env.ASSETS as Fetcher;
+      const response = await assets.fetch("http://localhost/__dev/sms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-SMS-Inbox": "capture" },
+        body: JSON.stringify({
+          recipient: hostPhone("MJ") === to ? "MJ" : "Yan",
+          lastFour: to.slice(-4),
+          text,
+          appointment,
+        }),
+        signal: AbortSignal.timeout(5000),
+      });
+      return response.status === 204 ? "sent" : "failed";
+    } catch {
+      return "failed";
+    }
+  }
   try {
     const response = await fetch("https://api.telnyx.com/v2/messages", {
       method: "POST",

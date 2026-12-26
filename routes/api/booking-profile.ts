@@ -46,6 +46,8 @@ export const POST = defineHandler(bodyLimit({ maxSize: 100000 }), async (c) => {
       return c.json({ error: "Attends une minute avant de refaire un essai." }, 429);
     if (!(await sendTestSms(phone)))
       return c.json({ error: "L’envoi du texto n’a pas pu être confirmé." }, 502);
+    if (import.meta.env.DEV)
+      return c.json({ message: "Texto d’essai ajouté à la boîte locale. Aucun envoi réel." });
     return c.json({ message: "Telnyx a accepté le texto d’essai. Vérifie ton cellulaire." });
   }
   const parsed = update.safeParse(data);

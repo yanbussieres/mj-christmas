@@ -31,6 +31,7 @@ vi.mock("void/db", async () => {
 });
 vi.mock("void/email", () => ({ sendEmail: vi.fn() }));
 const config = vi.hoisted(() => ({
+  ASSETS: { fetch: vi.fn<typeof fetch>() },
   MJ_EMAIL: "mj@example.com",
   OWNER_EMAIL: "yan@example.com",
   TELNYX_API_KEY: "",
@@ -86,6 +87,8 @@ async function available(minutes = durationMinutes) {
     .map((s) => s.startsAt);
 }
 beforeEach(() => {
+  vi.stubEnv("DEV", false);
+  config.ASSETS.fetch.mockReset();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(now);
   session.email = config.MJ_EMAIL;
@@ -102,6 +105,7 @@ beforeEach(() => {
   mail.mockReset().mockResolvedValue({ ok: true, ids: [] });
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   sqlite.close();
   vi.useRealTimers();
@@ -449,6 +453,42 @@ describe("profils de rendez-vous", () => {
     consent: true,
   };
   const profile = (data: object) => post(data, undefined, "/profile");
+  it("capture les textos locaux sans clé, même si une clé est ajoutée ensuite", async () => {
+    vi.stubEnv("DEV", true);
+    const capture = config.ASSETS.fetch.mockImplementation(
+      async () => new Response(null, { status: 204 }),
+    );
+    expect(await (await app.request("/profile")).json()).toMatchObject({ smsEnabled: true });
+    expect(await (await profile({ action: "test" })).json()).toMatchObject({
+      message: expect.stringContaining("boîte locale"),
+    });
+    config.TELNYX_API_KEY = "fake";
+    await post(book);
+    await runCron(startsAt - 12 * hour);
+    await runCron(cutoff(startsAt));
+    expect(capture).toHaveBeenCalledTimes(7);
+    for (const [url, options] of capture.mock.calls) {
+      expect(url).toBe("http://localhost/__dev/sms");
+      expect(options?.headers).not.toHaveProperty("Authorization");
+      expect(JSON.parse(options?.body as string)).toMatchObject({
+        recipient: expect.stringMatching(/^(MJ|Yan)$/),
+        lastFour: expect.stringMatching(/^(0111|0123)$/),
+        text: expect.stringContaining("Camping à MJ"),
+      });
+      expect(options?.body).not.toMatch(/\+1\d{10}|Salut|invitation=|hostToken|example.com/);
+    }
+    expect(smsFetch).not.toHaveBeenCalled();
+  });
+  it("ne contacte jamais Telnyx si la boîte locale échoue", async () => {
+    vi.stubEnv("DEV", true);
+    config.TELNYX_API_KEY = "fake";
+    config.ASSETS.fetch
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValueOnce(new Response("SPA"));
+    expect((await profile({ action: "test" })).status).toBe(502);
+    expect((await profile({ action: "test" })).status).toBe(502);
+    expect(smsFetch).not.toHaveBeenCalled();
+  });
   it("réserve les coordonnées et les essais à son propre compte", async () => {
     config.TELNYX_API_KEY = "fake";
     expect((await profile({ ...save, host: "Yan" })).status).toBe(400);
