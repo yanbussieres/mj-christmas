@@ -6,6 +6,7 @@ import {
   localDate,
   reminderTime,
   schedule,
+  type AgendaEntry,
   type Appointment,
   type Availability,
 } from "../shared/booking";
@@ -16,6 +17,7 @@ const format = (options: Intl.DateTimeFormatOptions) => {
   return (time: number) => fmt.format(time);
 };
 const monthLabel = format({ month: "long", year: "numeric" });
+const shortDate = format({ day: "numeric", month: "short" });
 const dayLabel = format({ weekday: "long", day: "numeric", month: "long" });
 const timeLabel = format({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const timeWithZone = format({
@@ -28,6 +30,13 @@ const slotLabel = (time: number) =>
   timeLabel(time) === timeLabel(time - 3600000) || timeLabel(time) === timeLabel(time + 3600000)
     ? timeWithZone(time)
     : timeLabel(time);
+const statusLabels = {
+  confirmed: "Rendez-vous confirmé",
+  waiting: "En attente de réponse",
+  respond: "À toi de répondre",
+  ongoing: "Rendez-vous en cours",
+  unconfirmed: "Rendez-vous non confirmé",
+};
 const policy = `<strong>Une fois confirmé, le rendez-vous est définitif.</strong> Si l’heure ne convient pas, la personne invitée doit en proposer une autre.`;
 const protectionQuestion = `
   <fieldset class="bk-protection" aria-describedby="bk-context bk-privacy">
@@ -77,7 +86,7 @@ export function setupBooking() {
   calendar.innerHTML = `
     <header><a class="bk-link" href="/">← Accueil</a>
     <h1 id="bk-title" tabindex="-1"></h1>
-    <p>Chaque heure, 7 jours sur 7 · Heure du Québec</p></header>
+    <p>Heure du Québec</p></header>
     <div class="bk-body"></div><p class="bk-message" role="status"></p>`;
   const inside = <T extends HTMLElement = HTMLButtonElement>(selector: string) =>
     calendar.querySelector<T>(selector)!;
@@ -86,6 +95,7 @@ export function setupBooking() {
   const title = inside<HTMLHeadingElement>("#bk-title");
   let account: string | undefined;
   let token = "";
+  let agenda: AgendaEntry[] = [];
   let appointment: Appointment | undefined;
   let draft = emptyForm();
   let protection: boolean | undefined;
@@ -130,6 +140,7 @@ export function setupBooking() {
     title.textContent = message.textContent = "";
     body.replaceChildren();
     token = "";
+    agenda = [];
     draft = emptyForm();
     protection = undefined;
     appointment = undefined;
@@ -148,17 +159,64 @@ export function setupBooking() {
     });
   }
 
+  function appointmentNavigation(info: Appointment) {
+    const entry = agenda.find((item) => item.token === token);
+    if (entry) {
+      const { startsAt, durationMinutes, status } = info;
+      Object.assign(entry, { startsAt, durationMinutes, status });
+      agenda.sort((a, b) => a.startsAt - b.startsAt);
+    }
+    const nav = document.createElement("div");
+    nav.className = "bk-agenda";
+    if (agenda.length > 1) {
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", "Choisir un rendez-vous");
+      for (const item of agenda) {
+        select.add(
+          new Option(
+            `${shortDate(item.startsAt)} à ${slotLabel(item.startsAt)} · ${statusLabels[item.status]}`,
+          ),
+        );
+      }
+      select.selectedIndex = agenda.findIndex((item) => item.token === token);
+      select.onchange = () => open(agenda[select.selectedIndex].token);
+      nav.appendChild(select);
+    }
+    const create = document.createElement("button");
+    create.className = "bk-link";
+    create.textContent = "Prendre un autre rendez-vous";
+    create.onclick = () => {
+      void run(async (signal) => {
+        const data = await request<Availability>(signal);
+        token = "";
+        appointment = undefined;
+        protection = undefined;
+        calendarPage(data);
+      });
+    };
+    nav.appendChild(create);
+    body.insertBefore(nav, body.firstChild);
+  }
+
   function manage(info: Appointment) {
     appointment = info;
-    const confirmed = info.status === "confirmed";
+    const confirmed = info.status === "confirmed" || info.status === "ongoing";
     protection = undefined;
     const range = appointmentRange(info.startsAt, info.durationMinutes);
-    const summary = `<h3></h3><strong>${range}</strong>`;
+    const summary = `<h3></h3><strong>${range}</strong>${info.note ? "<p class='bk-note'></p>" : ""}`;
+    function fillSummary() {
+      inside("h3").textContent = "Avec " + info.withName;
+      if (info.note) inside(".bk-note").textContent = info.note;
+      const other = calendar.querySelector("[data-other]");
+      if (other) other.textContent = info.withName;
+    }
     if (info.status === "respond") {
+      const response = `<div class="bk-answers">Condom à prévoir · <span data-other></span> · ${answerLabel(info.protection.theirs)}</div>`;
       page(
-        "Ton invitation",
+        statusLabels.respond,
         `
         <div class="bk-summary">${summary}
+          ${response}
           <h2>Est-ce que cette plage te convient?</h2>
           <button class="bk-primary" data-accept>Oui, passer à la confirmation</button>
           <button class="bk-outline" data-move>Non, proposer une autre heure</button>
@@ -170,7 +228,7 @@ export function setupBooking() {
           "Confirmer ma présence",
           `
           <div class="bk-summary">${summary}
-            <div class="bk-answers">Condom à prévoir · <span data-other></span> · ${answerLabel(info.protection.theirs)}</div>
+            ${response}
             ${protectionQuestion}
             <div class="bk-review" data-followup hidden>
               <strong>Une fois confirmé, le rendez-vous ne pourra plus être déplacé.</strong>
@@ -179,8 +237,7 @@ export function setupBooking() {
             ${back}
           </div>`,
         );
-        inside("h3").textContent = "Avec " + info.withName;
-        inside("[data-other]").textContent = info.withName;
+        fillSummary();
         requireProtection();
         inside("[data-confirm]").onclick = () => change();
         inside("[data-back]").onclick = () => manage(info);
@@ -188,15 +245,15 @@ export function setupBooking() {
       inside("[data-move]").onclick = loadSlots;
     } else {
       page(
-        confirmed ? "Rendez-vous confirmé" : "En attente de réponse",
+        statusLabels[info.status],
         `
         <div class="bk-summary">${summary}
-          <p>${confirmed ? "Ce rendez-vous est définitif. L’heure et la durée sont fixes." : "La plage est réservée en attendant une réponse."}</p>
+          <p>${confirmed ? "Ce rendez-vous est définitif. L’heure et la durée sont fixes." : info.status === "unconfirmed" ? "L’heure de début est passée sans confirmation." : "La plage est réservée en attendant une réponse."}</p>
           ${
             confirmed && info.protection.mine === null
               ? ""
               : `
-            <div class="bk-answers"><strong>Condom à prévoir</strong>
+            <div class="bk-answers"><strong>Faut-il prévoir l’utilisation d’un condom?</strong>
               <span>Toi · ${answerLabel(info.protection.mine)}</span>
               <span><span data-other></span> · ${answerLabel(info.protection.theirs)}</span>
             </div>`
@@ -204,10 +261,9 @@ export function setupBooking() {
           <a class="button green" href="/">Retour à l’accueil</a>
         </div>`,
       );
-      const other = calendar.querySelector("[data-other]");
-      if (other) other.textContent = info.withName;
     }
-    inside("h3").textContent = "Avec " + info.withName;
+    fillSummary();
+    appointmentNavigation(info);
     if (info.notified === false) message.textContent = warning;
     else if (info.smsOk === false) message.textContent = smsWarning;
   }
@@ -229,12 +285,7 @@ export function setupBooking() {
 
   function loadSlots() {
     void run(async (signal) => {
-      const data = await request<Availability>(
-        signal,
-        appointment ? { action: "alternatives", token } : undefined,
-      );
-
-      calendarPage(data);
+      calendarPage(await request<Availability>(signal, { action: "alternatives", token }));
     });
   }
 
@@ -242,7 +293,8 @@ export function setupBooking() {
     const controls = appointment
       ? back +
         `<strong>Remplace le ${appointmentRange(appointment.startsAt, appointment.durationMinutes)}</strong>`
-      : "<strong>Invitation privée pour <span data-invitee></span></strong>";
+      : (agenda.length ? `<a class="bk-link" href="${bookingPath}">← Mes rendez-vous</a>` : "") +
+        "<strong>Invitation privée pour <span data-invitee></span></strong>";
     page(
       appointment ? "Proposer une autre heure" : "On se voit quand?",
       `
@@ -405,7 +457,7 @@ export function setupBooking() {
             "Invitation envoyée",
             `<div class="bk-summary"><h3></h3><strong>${appointmentRange(startsAt, durationMinutes)}</strong>
           <p>La plage est réservée. Seule la personne invitée peut répondre depuis son compte.</p>
-          <a class="button green" href="/">Retour à l’accueil</a></div>`,
+          <a class="button green" href="${bookingPath}">Mes rendez-vous</a></div>`,
           );
           inside("h3").textContent = "Avec " + displayName;
 
@@ -426,21 +478,19 @@ export function setupBooking() {
     appointment = undefined;
     draft = emptyForm();
     protection = undefined;
-    token = link;
+    agenda = [];
     document.title = "Rendez-vous · Le camping à MJ";
     home.hidden = true;
     calendar.hidden = false;
     headerLink.setAttribute("aria-current", "page");
-    page(
-      link ? "Ton invitation" : "On se voit quand?",
-      '<button class="bk-link" data-retry>Réessayer</button>',
-    );
+    page("Mes rendez-vous", '<button class="bk-link" data-retry>Réessayer</button>');
     const start = () =>
-      link
-        ? void run(async (signal) =>
-            manage(await request<Appointment>(signal, { action: "view", token })),
-          )
-        : loadSlots();
+      void run(async (signal) => {
+        agenda = await request<AgendaEntry[]>(signal, { action: "agenda" });
+        token = link || agenda[0]?.token || "";
+        if (token) manage(await request<Appointment>(signal, { action: "view", token }));
+        else calendarPage(await request<Availability>(signal));
+      });
     inside("[data-retry]").onclick = start;
     start();
   }

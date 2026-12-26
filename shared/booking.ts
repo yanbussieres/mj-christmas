@@ -16,9 +16,14 @@ export const durations = Array.from(
   (_, i) => (i + 1) * schedule.durationStep,
 );
 export type Interval = { startsAt: number; durationMinutes: number };
+export type AgendaEntry = Interval & {
+  token: string;
+  status: Appointment["status"];
+};
 export type Appointment = Interval & {
   host: Host;
-  status: "confirmed" | "waiting" | "respond";
+  status: "confirmed" | "waiting" | "respond" | "ongoing" | "unconfirmed";
+  note: string;
   canReschedule: boolean;
   protection: { mine: boolean | null; theirs: boolean | null };
   notified?: boolean;

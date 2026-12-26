@@ -488,3 +488,24 @@
     font-size: 14px;
   }
 }
+
+.bk-agenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1.25rem;
+}
+.bk-agenda select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.5rem;
+  font: inherit;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #83a493;
+  border-radius: 10px;
+}
+.bk-note {
+  white-space: pre-wrap;
+}

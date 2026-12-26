@@ -334,7 +334,7 @@ describe("rendez-vous privés", () => {
       expect(response.status).toBe(401);
       expect(response.headers.get("Cache-Control")).toContain("no-store");
     }
-    for (const action of ["view", "alternatives", "confirm", "reschedule"])
+    for (const action of ["agenda", "view", "alternatives", "confirm", "reschedule"])
       expect((await post({ action, token, startsAt, next })).status).toBe(401);
     expect((await post(book)).status).toBe(401);
     expect((await post({ action: "test" }, undefined, "/profile")).status).toBe(401);
@@ -373,6 +373,77 @@ describe("rendez-vous privés", () => {
       config.MJ_EMAIL,
       config.OWNER_EMAIL,
     ]);
+  });
+
+  it("liste uniquement les liens du compte connecté et ses rendez-vous non terminés dans l’ordre", async () => {
+    const agenda = () => post({ action: "agenda" });
+    expect(await (await agenda()).json()).toEqual([]);
+    await post({ ...book, startsAt: later });
+    const firstHost = link(1),
+      firstGuest = link(0);
+    session.email = config.OWNER_EMAIL;
+    await post(book);
+    const secondHost = link(3),
+      secondGuest = link(2);
+    const response = await agenda();
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    expect(await response.json()).toEqual([
+      { token: secondHost, status: "waiting", startsAt, durationMinutes },
+      { token: firstGuest, status: "respond", startsAt: later, durationMinutes },
+    ]);
+    session.email = config.MJ_EMAIL;
+    expect(await (await agenda()).json()).toEqual([
+      { token: secondGuest, status: "respond", startsAt, durationMinutes },
+      { token: firstHost, status: "waiting", startsAt: later, durationMinutes },
+    ]);
+    expect((await post({ action: "agenda", host: "Yan" })).status).toBe(400);
+    session.email = "third@example.com";
+    expect((await agenda()).status).toBe(401);
+    session.email = "";
+    expect((await agenda()).status).toBe(401);
+  });
+
+  it("affiche le rendez-vous en cours et ses réponses en lecture seule jusqu’à la fin exacte", async () => {
+    await post(book);
+    const token = link(0);
+    session.email = config.OWNER_EMAIL;
+    const confirm = { action: "confirm", token, startsAt, protection: true };
+    await post(confirm);
+    const agenda = async () => (await post({ action: "agenda" })).json();
+    expect(await agenda()).toMatchObject([{ status: "confirmed" }]);
+    for (const time of [startsAt, next - 1]) {
+      vi.setSystemTime(time);
+      expect(await agenda()).toMatchObject([{ status: "ongoing" }]);
+      expect(await (await post({ action: "view", token })).json()).toMatchObject({
+        status: "ongoing",
+        protection: { mine: true, theirs: false },
+        canReschedule: false,
+        note: book.note,
+        startsAt,
+        durationMinutes,
+      });
+      expect((await post(confirm)).status).toBe(403);
+      expect((await post({ action: "alternatives", token })).status).toBe(403);
+      expect(
+        (await post({ ...confirm, action: "reschedule", next: later, durationMinutes })).status,
+      ).toBe(403);
+    }
+    vi.setSystemTime(next);
+    expect(await agenda()).toEqual([]);
+    expect((await post({ action: "view", token })).status).toBe(404);
+  });
+
+  it("ne transforme pas une invitation sans réponse en rendez-vous confirmé au début", async () => {
+    await post(book);
+    const token = link(0);
+    session.email = config.OWNER_EMAIL;
+    vi.setSystemTime(startsAt);
+    expect(await (await post({ action: "view", token })).json()).toMatchObject({
+      status: "unconfirmed",
+      canReschedule: false,
+      protection: { mine: null, theirs: false },
+    });
+    expect((await post({ action: "confirm", token, startsAt, protection: true })).status).toBe(403);
   });
 
   it("réserve chaque lien au bon compte", async () => {

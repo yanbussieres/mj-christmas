@@ -8,6 +8,8 @@ import { ownCalendar, profileFor, other } from "../../server/booking-profiles";
 import { notifyBooking, type Booking } from "../../server/booking-mail";
 import {
   bookingSlots,
+  endsAt,
+  type AgendaEntry,
   availableSlots,
   durations,
   cutoff,
@@ -29,25 +31,35 @@ const request = z.discriminatedUnion("action", [
     note: z.string().trim().max(500),
     reminder: z.boolean(),
   }),
+  z.strictObject({ action: z.literal("agenda") }),
   z.strictObject({ action: z.literal("view"), token }),
   z.strictObject({ action: z.literal("alternatives"), token }),
   z.strictObject({ action: z.literal("confirm"), ...change }),
   z.strictObject({ action: z.literal("reschedule"), ...change, next: time, durationMinutes }),
 ]);
 
-async function summary(
-  { host, startsAt, awaiting, durationMinutes, hostProtection, guestProtection }: Booking,
+function appointmentStatus(
+  { startsAt, awaiting }: Pick<Booking, "startsAt" | "awaiting">,
   role: "guest" | "host",
-): Promise<Appointment> {
+  now: number,
+): Appointment["status"] {
+  if (startsAt <= now) return awaiting === "none" ? "ongoing" : "unconfirmed";
+  if (awaiting === "none") return "confirmed";
+  return awaiting === role ? "respond" : "waiting";
+}
+
+async function summary(row: Booking, role: "guest" | "host"): Promise<Appointment> {
+  const { host, startsAt, durationMinutes, hostProtection, guestProtection, note } = row;
   const mine = role === "host" ? hostProtection : guestProtection;
   const theirs = role === "host" ? guestProtection : hostProtection;
   // Previously accepted appointments stay confirmed without inventing answers.
-  const status = awaiting === "none" ? "confirmed" : awaiting === role ? "respond" : "waiting";
+  const status = appointmentStatus(row, role, Date.now());
   return {
     host,
     startsAt,
     durationMinutes,
     status,
+    note,
     withName: (await profileFor(role === "host" ? other(host) : host)).name,
     protection: { mine, theirs },
     canReschedule: status === "respond",
@@ -65,12 +77,15 @@ export const GET = defineHandler(async (c) => {
   return c.json(await availability(host));
 });
 
+const notEnded = (now: number) =>
+  gt(sql`${bookings.startsAt} + ${bookings.durationMinutes} * 60000`, now);
+
 async function availability(host: Host, replacing?: number) {
   const now = Date.now();
   const taken = await db
     .select({ startsAt: bookings.startsAt, durationMinutes: bookings.durationMinutes })
     .from(bookings)
-    .where(gt(sql`${bookings.startsAt} + ${bookings.durationMinutes} * 60000`, now));
+    .where(notEnded(now));
   return {
     invitee: await profileFor(other(host)),
     slots: availableSlots(now, taken, replacing),
@@ -93,6 +108,32 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
     return c.json({ error: "Vérifie les renseignements et le lien de ton invitation." }, 400);
   const data = parsed.data;
   const now = Date.now();
+  if (data.action === "agenda") {
+    // Both verified participants share the schedule. Return only the caller’s own links.
+    const rows = await db
+      .select({
+        startsAt: bookings.startsAt,
+        durationMinutes: bookings.durationMinutes,
+        host: bookings.host,
+        awaiting: bookings.awaiting,
+        token: bookings.token,
+        hostToken: bookings.hostToken,
+      })
+      .from(bookings)
+      .where(notEnded(now))
+      .orderBy(bookings.startsAt);
+    return c.json(
+      rows.map((row): AgendaEntry => {
+        const role = row.host === host ? "host" : "guest";
+        return {
+          startsAt: row.startsAt,
+          durationMinutes: row.durationMinutes,
+          token: role === "host" ? row.hostToken : row.token,
+          status: appointmentStatus(row, role, now),
+        };
+      }),
+    );
+  }
   if (data.action === "book") {
     if (!bookingSlots(now).includes(data.startsAt)) return c.json({ error: conflict }, 409);
     const rate = await c.env.RATE_LIMITER.limit({ key: "book:" + host });
@@ -144,11 +185,12 @@ export const POST = defineHandler(bodyLimit({ maxSize: 4096 }), async (c) => {
     and(ne(bookings.host, host), eq(bookings.token, data.token)),
   );
   const row = await db.select().from(bookings).where(byToken).get();
-  if (!row || row.startsAt <= now)
+  if (!row || endsAt(row.startsAt, row.durationMinutes) <= now)
     return c.json({ error: "Ce lien est invalide ou le rendez-vous est terminé ou annulé." }, 404);
   const role = row.host === host ? "host" : "guest";
   const info = await summary(row, role);
   if (data.action === "view") return c.json(info);
+  if (row.startsAt <= now) return c.json({ error: "Le rendez-vous a déjà commencé." }, 403);
   if (info.status === "waiting")
     return c.json({ error: "L’autre personne doit répondre à ta proposition." }, 403);
   if (data.action !== "confirm" && !info.canReschedule)
