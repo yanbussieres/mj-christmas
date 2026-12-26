@@ -34,7 +34,10 @@ const policy = `<strong>Heure fixe ${schedule.cutoffHours} h avant, même sans r
 const protectionQuestion = `
   <fieldset class="bk-protection" aria-describedby="bk-context bk-privacy">
     <legend>Faut-il prévoir l’utilisation d’un condom?</legend>
-    <p id="bk-context">Protection s’il y a eu pénétration sans condom avec un autre partenaire. L’amour oral est exclu.</p>
+    <ul id="bk-context">
+      <li><strong>Nécessaire</strong> s’il y a eu pénétration sans condom avec un autre partenaire.</li>
+      <li>L’amour oral est exclu. <em>(Attention aux moustaches!)</em></li>
+    </ul>
     <div>${["Oui", "Non"].map((label) => `<label><input type="radio" name="protection" value="${label}" required autocomplete="off">${label}</label>`).join("")}</div>
     <small id="bk-privacy">Réponses visibles seulement par Yan et Marie-Jade dans ce rendez-vous.</small>
   </fieldset>`;

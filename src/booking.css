@@ -156,6 +156,15 @@
   font-weight: bold;
   padding: 0 0 6px;
 }
+#bk-context {
+  margin: 0;
+  padding-inline-start: 1.6em;
+  list-style-type: "→  ";
+  text-align: left;
+}
+#bk-context li + li {
+  margin-top: 6px;
+}
 .bk-protection > div,
 .bk-answers {
   display: flex;
